@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose'
 
 const ingredientSchema = new mongoose.Schema(
@@ -86,6 +87,20 @@ ingredientSchema.pre('validate', function validateIngredientSource(next) {
 const versionSchema = new mongoose.Schema(
   {
     version: { type: Number, default: 1 },
+
+    // Display name for this specific formula version.
+    versionName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+
+    // Notes describing changes made in this version.
+    changeNotes: {
+      type: String,
+      default: '',
+    },
+
     ingredients: [ingredientSchema],
     process: String,
     yieldTarget: Number,

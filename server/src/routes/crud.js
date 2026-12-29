@@ -1,4 +1,9 @@
+
 import { Router } from 'express'
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import multer from 'multer'
 import { protect } from '../middleware/auth.js'
 import { crud } from '../controllers/crudController.js'
 
@@ -13,6 +18,97 @@ import Evaluation from '../models/Evaluation.js'
 import Document from '../models/Document.js'
 import Entity from '../models/Entity.js'
 import StockTransaction from '../models/StockTransaction.js'
+
+/*
+ * =========================================================
+ * PRIVATE SDS FILE STORAGE
+ * =========================================================
+ */
+
+const SDS_DIRECTORY = path.resolve(
+  process.cwd(),
+  'private_uploads',
+  'sds'
+)
+
+fs.mkdirSync(SDS_DIRECTORY, { recursive: true })
+
+const sdsStorage = multer.diskStorage({
+  destination: (_req, _file, callback) => {
+    callback(null, SDS_DIRECTORY)
+  },
+
+  filename: (_req, _file, callback) => {
+    callback(null, `${crypto.randomUUID()}.pdf`)
+  },
+})
+
+const uploadSDS = multer({
+  storage: sdsStorage,
+
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+    files: 1,
+  },
+
+  fileFilter: (_req, file, callback) => {
+    const isPDF =
+      file.mimetype === 'application/pdf' &&
+      path.extname(file.originalname).toLowerCase() === '.pdf'
+
+    if (!isPDF) {
+      return callback(
+        new Error('Only PDF files are allowed for SDS.')
+      )
+    }
+
+    callback(null, true)
+  },
+})
+
+const handleSDSUpload = (req, res, next) => {
+  uploadSDS.single('sds')(req, res, (error) => {
+    if (error) {
+      return res.status(400).json({
+        message: error.message || 'SDS upload failed',
+      })
+    }
+
+    next()
+  })
+}
+
+const isValidPDF = async (filePath) => {
+  const handle = await fs.promises.open(filePath, 'r')
+
+  try {
+    const buffer = Buffer.alloc(5)
+
+    await handle.read(buffer, 0, 5, 0)
+
+    return buffer.toString() === '%PDF-'
+  } finally {
+    await handle.close()
+  }
+}
+
+const deleteSDSFile = async (storageName) => {
+  if (!storageName) return
+
+  const safeName = path.basename(storageName)
+
+  await fs.promises.unlink(
+    path.join(SDS_DIRECTORY, safeName)
+  ).catch((error) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+}
+
+/*
+ * =========================================================
+ * INVENTORY HELPERS
+ * =========================================================
+ */
 
 const prepareInventory = (data) => {
   const quantity = Number(data.quantity || 0)
@@ -39,6 +135,7 @@ const prepareInventory = (data) => {
 const configs = {
   formulas: [Formula],
   production: [Batch],
+
   finance: [
     Finance,
     {
@@ -48,6 +145,7 @@ const configs = {
           : {},
     },
   ],
+
   evaluation: [
     Evaluation,
     {
@@ -57,6 +155,7 @@ const configs = {
           : {},
     },
   ],
+
   documents: [
     Document,
     {
@@ -66,6 +165,7 @@ const configs = {
           : {},
     },
   ],
+
   suppliers: [
     Entity,
     {
@@ -74,6 +174,7 @@ const configs = {
       }),
     },
   ],
+
   products: [
     Entity,
     {
@@ -82,6 +183,7 @@ const configs = {
       }),
     },
   ],
+
   'knowledge-base': [
     Entity,
     {
@@ -90,6 +192,7 @@ const configs = {
       }),
     },
   ],
+
   experiments: [
     Entity,
     {
@@ -209,6 +312,7 @@ export function buildCrudRoutes() {
 
         await item.save()
         await syncLinkedMaterialStock(item)
+
         const transaction =
           await StockTransaction.create({
             inventoryItem: item._id,
@@ -719,11 +823,18 @@ export function buildCrudRoutes() {
     materialCategories
   )
 
+  /*
+   * =========================================================
+   * MATERIALS
+   * =========================================================
+   */
+
   const materials = Router()
 
   /*
    * GET ALL MATERIALS
    */
+
   materials.get('/', async (req, res) => {
     try {
       const rows = await Material.find()
@@ -740,8 +851,164 @@ export function buildCrudRoutes() {
   })
 
   /*
+   * VIEW / DOWNLOAD MATERIAL SDS
+   * The parent router is protected by authentication.
+   */
+
+  materials.get('/:id/sds', async (req, res) => {
+    try {
+      const material = await Material.findById(req.params.id)
+
+      if (!material || !material.sds?.storageName) {
+        return res.status(404).json({
+          message: 'SDS not found',
+        })
+      }
+
+      if (material.isDiluted) {
+        return res.status(404).json({
+          message: 'SDS is not available for diluted materials',
+        })
+      }
+
+      const storageName = path.basename(material.sds.storageName)
+      const filePath = path.join(SDS_DIRECTORY, storageName)
+
+      const originalName = path
+        .basename(material.sds.originalName || 'SDS.pdf')
+        .replace(/["\r\n]/g, '')
+
+      res.setHeader('Content-Type', 'application/pdf')
+
+      res.setHeader(
+        'Content-Disposition',
+        `${req.query.download === '1' ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(originalName)}`
+      )
+
+      res.sendFile(filePath, (error) => {
+        if (error && !res.headersSent) {
+          res.status(error.statusCode || 404).json({
+            message: 'Could not access SDS file',
+          })
+        }
+      })
+    } catch (error) {
+      res.status(500).json({
+        message: error.message,
+      })
+    }
+  })
+
+  /*
+   * UPLOAD / REPLACE MATERIAL SDS
+   */
+
+  materials.post('/:id/sds', handleSDSUpload, async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          message: 'Please select a PDF file.',
+        })
+      }
+
+      if (!(await isValidPDF(req.file.path))) {
+        await deleteSDSFile(req.file.filename)
+
+        return res.status(400).json({
+          message: 'The uploaded file is not a valid PDF.',
+        })
+      }
+
+      const material = await Material.findById(req.params.id)
+
+      if (!material) {
+        await deleteSDSFile(req.file.filename)
+
+        return res.status(404).json({
+          message: 'Material not found',
+        })
+      }
+
+      if (material.isDiluted) {
+        await deleteSDSFile(req.file.filename)
+
+        return res.status(400).json({
+          message: 'SDS upload is available only for original materials.',
+        })
+      }
+
+      const oldStorageName = material.sds?.storageName
+
+      material.sds = {
+        storageName: req.file.filename,
+        originalName: path.basename(req.file.originalname),
+        mimeType: 'application/pdf',
+        size: req.file.size,
+        uploadedAt: new Date(),
+      }
+
+      await material.save()
+
+      if (oldStorageName) {
+        await deleteSDSFile(oldStorageName).catch(console.error)
+      }
+
+      res.json({
+        message: 'SDS uploaded successfully',
+        sds: material.sds,
+      })
+    } catch (error) {
+      if (req.file) {
+        await deleteSDSFile(req.file.filename).catch(console.error)
+      }
+
+      res.status(400).json({
+        message: error.message || 'SDS upload failed',
+      })
+    }
+  })
+
+  /*
+   * REMOVE MATERIAL SDS
+   */
+
+  materials.delete('/:id/sds', async (req, res) => {
+    try {
+      const material = await Material.findById(req.params.id)
+
+      if (!material) {
+        return res.status(404).json({
+          message: 'Material not found',
+        })
+      }
+
+      const oldStorageName = material.sds?.storageName
+
+      if (!oldStorageName) {
+        return res.status(404).json({
+          message: 'SDS not found',
+        })
+      }
+
+      material.sds = undefined
+      await material.save()
+
+      await deleteSDSFile(oldStorageName).catch(console.error)
+
+      res.json({
+        message: 'SDS removed successfully',
+      })
+    } catch (error) {
+      res.status(400).json({
+        message: error.message,
+      })
+    }
+  })
+
+  /*
    * GET ONE MATERIAL
    */
+
   materials.get('/:id', async (req, res) => {
     try {
       const row = await Material.findById(
@@ -766,15 +1033,46 @@ export function buildCrudRoutes() {
 
   /*
    * CREATE MATERIAL + INVENTORY ITEM
+   * Optional SDS upload is accepted only for original materials.
    */
-  materials.post('/', async (req, res) => {
+
+  materials.post('/', handleSDSUpload, async (req, res) => {
     let materialId
 
     try {
+      if (req.file && req.body.isDiluted === 'true') {
+        await deleteSDSFile(req.file.filename)
+
+        return res.status(400).json({
+          message: 'SDS upload is available only for original materials.',
+        })
+      }
+
+      if (req.file && !(await isValidPDF(req.file.path))) {
+        await deleteSDSFile(req.file.filename)
+
+        return res.status(400).json({
+          message: 'The uploaded file is not a valid PDF.',
+        })
+      }
+
       const data = {
         ...req.body,
         inventoryItem: undefined,
         createdBy: req.user._id,
+      }
+
+      // SDS metadata is controlled by the upload middleware.
+      delete data.sds
+
+      if (req.file) {
+        data.sds = {
+          storageName: req.file.filename,
+          originalName: path.basename(req.file.originalname),
+          mimeType: 'application/pdf',
+          size: req.file.size,
+          uploadedAt: new Date(),
+        }
       }
 
       const row = await Material.create(data)
@@ -796,6 +1094,7 @@ export function buildCrudRoutes() {
        * Clean up partially created records if
        * material-to-inventory synchronization fails.
        */
+
       if (materialId) {
         try {
           const linkedItems = await Entity.find({
@@ -831,6 +1130,10 @@ export function buildCrudRoutes() {
         }
       }
 
+      if (req.file) {
+        await deleteSDSFile(req.file.filename).catch(console.error)
+      }
+
       res.status(400).json({
         message: e.message,
       })
@@ -840,6 +1143,7 @@ export function buildCrudRoutes() {
   /*
    * UPDATE MATERIAL + ITS EXISTING INVENTORY ITEM
    */
+
   materials.put('/:id', async (req, res) => {
     try {
       const row = await Material.findById(
@@ -858,6 +1162,7 @@ export function buildCrudRoutes() {
 
       // A material's unit is part of every Accord recipe snapshot.
       // Do not reinterpret existing recipe quantities by changing it.
+
       if (updates.unit && updates.unit !== row.unit) {
         const accordUsingMaterial = await Accord.findOne({
           'ingredients.material': row._id,
@@ -870,9 +1175,10 @@ export function buildCrudRoutes() {
         }
       }
 
-      // The relationship and owner are backend-controlled.
+      // The relationship, owner and SDS are backend-controlled.
       delete updates.inventoryItem
       delete updates.createdBy
+      delete updates.sds
 
       row.set(updates)
 
@@ -898,6 +1204,7 @@ export function buildCrudRoutes() {
   /*
    * DELETE MATERIAL AND ITS LINKED INVENTORY ITEM
    */
+
   materials.delete('/:id', async (req, res) => {
     try {
       const row = await Material.findById(
@@ -944,6 +1251,10 @@ export function buildCrudRoutes() {
         row._id
       )
 
+      if (row.sds?.storageName) {
+        await deleteSDSFile(row.sds.storageName).catch(console.error)
+      }
+
       res.json({
         message:
           'Material and linked inventory item deleted',
@@ -956,7 +1267,6 @@ export function buildCrudRoutes() {
   })
 
   root.use('/materials', materials)
-
 
   /*
    * =========================================================
@@ -1013,6 +1323,13 @@ export function buildCrudRoutes() {
 
   return root
 }
+
+/*
+ * =========================================================
+ * MATERIAL -> INVENTORY SYNCHRONIZATION
+ * =========================================================
+ */
+
 const buildMaterialInventoryData = (
   material,
   quantity,
@@ -1071,6 +1388,7 @@ const buildMaterialInventoryData = (
  * Otherwise, update its metadata without overwriting
  * the stock quantity managed by Inventory.
  */
+
 const syncMaterialToInventory = async (
   material,
   userId
@@ -1155,6 +1473,7 @@ const syncMaterialToInventory = async (
 /*
  * Mirror stock changes from Inventory back to Materials.
  */
+
 const syncLinkedMaterialStock = async (item) => {
   const conditions = [
     { inventoryItem: item._id },
@@ -1184,6 +1503,7 @@ const syncLinkedMaterialStock = async (item) => {
  * If an inventory item is manually deleted,
  * leave its material record but remove the stale link.
  */
+
 const unlinkMaterialFromInventory = async (item) => {
   const conditions = [
     { inventoryItem: item._id },

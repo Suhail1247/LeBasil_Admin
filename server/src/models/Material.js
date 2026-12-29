@@ -37,6 +37,31 @@ const dilutionDetailsSchema = new mongoose.Schema(
   { _id: false }
 )
 
+const sdsSchema = new mongoose.Schema(
+  {
+    storageName: {
+      type: String,
+      trim: true,
+    },
+    originalName: {
+      type: String,
+      trim: true,
+    },
+    mimeType: {
+      type: String,
+      default: 'application/pdf',
+    },
+    size: {
+      type: Number,
+      min: 0,
+    },
+    uploadedAt: {
+      type: Date,
+    },
+  },
+  { _id: false }
+)
+
 const schema = new mongoose.Schema(
   {
     name: {
@@ -152,6 +177,12 @@ const schema = new mongoose.Schema(
     molecularWeight: {
       type: Number,
       min: 0,
+    },
+
+    // Optional Safety Data Sheet for original materials.
+    sds: {
+      type: sdsSchema,
+      default: undefined,
     },
 
     // Dilution information

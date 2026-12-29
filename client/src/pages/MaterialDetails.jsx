@@ -72,6 +72,11 @@ export default function MaterialDetails() {
   const [materialCategories, setMaterialCategories] = useState([])
   const [editForm, setEditForm] = useState({})
 
+  // SDS document management (original materials only)
+  const [sdsFile, setSdsFile] = useState(null)
+  const [sdsBusy, setSdsBusy] = useState(false)
+  const [sdsError, setSdsError] = useState('')
+
   const [dilutionForm, setDilutionForm] = useState({
     solventId: '',
     materialQuantity: '',
@@ -165,6 +170,8 @@ export default function MaterialDetails() {
   // Open the edit dialog with the current material values
   const openEditDialog = async () => {
     setEditError('')
+    setSdsError('')
+    setSdsFile(null)
 
     if (!materialCategories.length) {
       await loadMaterialCategories()
@@ -247,6 +254,103 @@ export default function MaterialDetails() {
       )
     } finally {
       setSavingEdit(false)
+    }
+  }
+
+  // Upload or replace the SDS PDF for this original material.
+  const handleSdsUpload = async () => {
+    if (!sdsFile) {
+      setSdsError('Please choose a PDF file first')
+      return
+    }
+
+    const isPdf =
+      sdsFile.type === 'application/pdf' ||
+      sdsFile.name.toLowerCase().endsWith('.pdf')
+
+    if (!isPdf) {
+      setSdsError('Only PDF files are allowed')
+      return
+    }
+
+    if (sdsFile.size > 10 * 1024 * 1024) {
+      setSdsError('The PDF must be 10 MB or smaller')
+      return
+    }
+
+    try {
+      setSdsBusy(true)
+      setSdsError('')
+
+      const formData = new FormData()
+      formData.append('sds', sdsFile)
+
+      await api.post(`/materials/${id}/sds`, formData)
+
+      setSdsFile(null)
+      await loadMaterial()
+    } catch (e) {
+      setSdsError(
+        e.response?.data?.message || 'Could not upload SDS document'
+      )
+    } finally {
+      setSdsBusy(false)
+    }
+  }
+
+  // Retrieve the private SDS through the authenticated API client.
+  const handleSdsAccess = async (download = false) => {
+    try {
+      setSdsBusy(true)
+      setSdsError('')
+
+      const response = await api.get(`/materials/${id}/sds`, {
+        responseType: 'blob',
+        params: download ? { download: 1 } : undefined,
+      })
+
+      const blobUrl = window.URL.createObjectURL(response.data)
+      const link = document.createElement('a')
+      link.href = blobUrl
+      link.target = download ? '_self' : '_blank'
+      link.rel = 'noopener noreferrer'
+
+      if (download) {
+        link.download = material.sds?.originalName || 'safety-data-sheet.pdf'
+      }
+
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000)
+    } catch (e) {
+      setSdsError(
+        e.response?.data?.message || 'Could not open SDS document'
+      )
+    } finally {
+      setSdsBusy(false)
+    }
+  }
+
+  const handleSdsRemove = async () => {
+    const confirmed = window.confirm(
+      'Remove the SDS document from this material?'
+    )
+    if (!confirmed) return
+
+    try {
+      setSdsBusy(true)
+      setSdsError('')
+
+      await api.delete(`/materials/${id}/sds`)
+      setSdsFile(null)
+      await loadMaterial()
+    } catch (e) {
+      setSdsError(
+        e.response?.data?.message || 'Could not remove SDS document'
+      )
+    } finally {
+      setSdsBusy(false)
     }
   }
 
@@ -455,16 +559,16 @@ export default function MaterialDetails() {
 
     ...(!isSolvent
       ? [
-        ['IFRA Limit (%)', material.ifraLimit],
-        ['Boiling Point (°C)', material.boilingPoint],
-        ['EU Limit (%)', material.euLimit],
-        ['BIS Limit (%)', material.bisLimit],
-        ['Fragrance Note', material.fragranceNote],
-        ['Odor Impact', material.odorImpact],
-        ['Odor Substantivity', material.odorSubstantivity],
-        ['Recommended Dilution', material.recommendedDilution],
-        ['Soluble In', material.solubleIn],
-      ]
+          ['IFRA Limit (%)', material.ifraLimit],
+          ['Boiling Point (°C)', material.boilingPoint],
+          ['EU Limit (%)', material.euLimit],
+          ['BIS Limit (%)', material.bisLimit],
+          ['Fragrance Note', material.fragranceNote],
+          ['Odor Impact', material.odorImpact],
+          ['Odor Substantivity', material.odorSubstantivity],
+          ['Recommended Dilution', material.recommendedDilution],
+          ['Soluble In', material.solubleIn],
+        ]
       : []),
 
     ['Molecular Weight', material.molecularWeight],
@@ -744,8 +848,8 @@ export default function MaterialDetails() {
               <Typography>
                 {material.dilutionDate
                   ? new Date(
-                    material.dilutionDate
-                  ).toLocaleDateString()
+                      material.dilutionDate
+                    ).toLocaleDateString()
                   : '—'}
               </Typography>
             </Grid>
@@ -830,7 +934,70 @@ export default function MaterialDetails() {
           </Typography>
         </Box>
       </Paper>
+      {/* SDS Document */}
+      {!material.isDiluted && (
+        <Paper sx={{ p: 3, mb: 3 }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            justifyContent="space-between"
+            alignItems={{ sm: 'center' }}
+            spacing={2}
+          >
+            <Box>
+              <Typography variant="h6">
+                Safety Data Sheet (SDS)
+              </Typography>
 
+              {material.sds?.originalName ? (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mt: 0.5 }}
+                >
+                  Attached: {material.sds.originalName}
+                </Typography>
+              ) : (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mt: 0.5 }}
+                >
+                  No SDS document uploaded.
+                </Typography>
+              )}
+            </Box>
+
+            {material.sds?.originalName && (
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1}
+              >
+                <Button
+                  variant="outlined"
+                  onClick={() => handleSdsAccess(false)}
+                  disabled={sdsBusy}
+                >
+                  View PDF
+                </Button>
+
+                <Button
+                  variant="contained"
+                  onClick={() => handleSdsAccess(true)}
+                  disabled={sdsBusy}
+                >
+                  Download PDF
+                </Button>
+              </Stack>
+            )}
+          </Stack>
+
+          {sdsError && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {sdsError}
+            </Alert>
+          )}
+        </Paper>
+      )}
       {/* Stock History */}
       <Paper sx={{ p: 3 }}>
         <Typography
@@ -1091,6 +1258,113 @@ export default function MaterialDetails() {
               />
             </Grid>
           </Grid>
+
+          {!material.isDiluted && (
+            <Paper variant="outlined" sx={{ p: 2, mt: 3 }}>
+              <Typography variant="subtitle1" sx={{ mb: 1 }}>
+                Safety Data Sheet (SDS)
+              </Typography>
+
+              {material.sds?.originalName ? (
+                <Stack spacing={1.5}>
+                  <Typography variant="body2">
+                    Current file: <strong>{material.sds.originalName}</strong>
+                  </Typography>
+
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                    <Button
+                      variant="outlined"
+                      onClick={() => handleSdsAccess(false)}
+                      disabled={sdsBusy}
+                    >
+                      View PDF
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      onClick={() => handleSdsAccess(true)}
+                      disabled={sdsBusy}
+                    >
+                      Download PDF
+                    </Button>
+                    <Button
+                      color="error"
+                      variant="outlined"
+                      onClick={handleSdsRemove}
+                      disabled={sdsBusy}
+                    >
+                      Remove SDS
+                    </Button>
+                  </Stack>
+                </Stack>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  No SDS document attached.
+                </Typography>
+              )}
+
+              <Box sx={{ mt: 2 }}>
+                <Button
+                  component="label"
+                  variant="outlined"
+                  disabled={sdsBusy}
+                >
+                  {material.sds?.originalName ? 'Choose replacement PDF' : 'Choose SDS PDF'}
+                  <input
+                    hidden
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(event) => {
+                      setSdsFile(event.target.files?.[0] || null)
+                      setSdsError('')
+                    }}
+                  />
+                </Button>
+
+                {sdsFile && (
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={1}
+                    alignItems={{ sm: 'center' }}
+                    sx={{ mt: 1 }}
+                  >
+                    <Typography variant="body2">
+                      Selected: {sdsFile.name}
+                    </Typography>
+                    <Button
+                      size="small"
+                      onClick={handleSdsUpload}
+                      disabled={sdsBusy}
+                    >
+                      {sdsBusy ? 'Uploading...' : 'Upload SDS'}
+                    </Button>
+                    <Button
+                      size="small"
+                      color="inherit"
+                      onClick={() => setSdsFile(null)}
+                      disabled={sdsBusy}
+                    >
+                      Clear
+                    </Button>
+                  </Stack>
+                )}
+              </Box>
+
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                display="block"
+                sx={{ mt: 1 }}
+              >
+                PDF only. Maximum file size: 10 MB. Uploading a new file replaces the existing SDS.
+              </Typography>
+
+              {sdsError && (
+                <Alert severity="error" sx={{ mt: 2 }}>
+                  {sdsError}
+                </Alert>
+              )}
+            </Paper>
+          )}
 
           {editError && (
             <Alert severity="error" sx={{ mt: 2 }}>

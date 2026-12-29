@@ -19,7 +19,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material'
-import { ArrowBack, Delete, Edit, Search } from '@mui/icons-material'
+import { ArrowBack, Delete, Edit, Search, Visibility } from '@mui/icons-material'
 import { useNavigate, useParams } from 'react-router-dom'
 import api from '../api'
 import FormulaEditorDialog from '../components/FormulaEditorDialog'
@@ -37,6 +37,9 @@ const getCurrentVersion = (formula) => {
   )
 }
 
+const getVersionName = (version) =>
+  version?.versionName?.trim() || `Version ${version?.version || 1}`
+
 const getSourceName = (item) => {
   if (item.sourceType === 'Accord' || item.accordId) {
     return item.accordId?.name || item.materialName || 'Accord'
@@ -50,6 +53,9 @@ const getSimilarityColor = (score) => {
   if (score >= 50) return 'warning'
   return 'default'
 }
+
+const getIngredientSourceType = (item) =>
+  item.sourceType || (item.accordId ? 'Accord' : 'Material')
 
 export default function FormulaDetailsPage() {
   const { id } = useParams()
@@ -238,6 +244,112 @@ export default function FormulaDetailsPage() {
   }
 
   // ----------------------------------------------------
+  // COMPARISON TABLE
+  // ----------------------------------------------------
+
+  const renderSharedIngredients = (ingredients, title) => (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="subtitle2" sx={{ mb: 1 }}>
+        {title}
+      </Typography>
+
+      {ingredients?.length > 0 ? (
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Ingredient</TableCell>
+              <TableCell align="right">Current Qty</TableCell>
+              <TableCell align="right">Matching Qty</TableCell>
+              <TableCell align="right">Current %</TableCell>
+              <TableCell align="right">Matching %</TableCell>
+              <TableCell align="right">Difference</TableCell>
+            </TableRow>
+          </TableHead>
+
+          <TableBody>
+            {ingredients.map((ingredient, index) => (
+              <TableRow key={`${ingredient.name}-${index}`}>
+                <TableCell>{ingredient.name}</TableCell>
+
+                <TableCell align="right">
+                  {formatNumber(ingredient.currentQuantity)}{' '}
+                  {ingredient.currentUnit || ''}
+                </TableCell>
+
+                <TableCell align="right">
+                  {formatNumber(ingredient.candidateQuantity)}{' '}
+                  {ingredient.candidateUnit || ''}
+                </TableCell>
+
+                <TableCell align="right">
+                  {formatNumber(ingredient.currentPercent)}%
+                </TableCell>
+
+                <TableCell align="right">
+                  {formatNumber(ingredient.candidatePercent)}%
+                </TableCell>
+
+                <TableCell align="right">
+                  {formatNumber(ingredient.difference)}%
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <Typography variant="body2" color="text.secondary">
+          No shared ingredients.
+        </Typography>
+      )}
+    </Box>
+  )
+
+  const renderUniqueIngredients = (ingredients, title) => (
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Typography
+        variant="subtitle2"
+        color="text.secondary"
+        sx={{ mb: 1 }}
+      >
+        {title}
+      </Typography>
+
+      {ingredients?.length > 0 ? (
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Ingredient</TableCell>
+              <TableCell align="right">Quantity</TableCell>
+              <TableCell align="right">Percentage</TableCell>
+            </TableRow>
+          </TableHead>
+
+          <TableBody>
+            {ingredients.map((ingredient, index) => (
+              <TableRow key={`${ingredient.name}-${index}`}>
+                <TableCell>{ingredient.name}</TableCell>
+
+                <TableCell align="right">
+                  {formatNumber(ingredient.quantity)}{' '}
+                  {ingredient.unit || ''}
+                </TableCell>
+
+                <TableCell align="right">
+                  {formatNumber(ingredient.percentage)}%
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : (
+        <Typography variant="body2" color="text.secondary">
+          None
+        </Typography>
+      )}
+    </Box>
+  )
+
+  // ----------------------------------------------------
   // LOADING / ERROR STATES
   // ----------------------------------------------------
 
@@ -252,6 +364,8 @@ export default function FormulaDetailsPage() {
       </Alert>
     )
   }
+
+  const currentVersionName = getVersionName(current)
 
   // ----------------------------------------------------
   // PAGE UI
@@ -285,7 +399,7 @@ export default function FormulaDetailsPage() {
             {formula.code || 'No code'}
             {formula.product ? ` • ${formula.product}` : ''}
             {' • '}
-            Version {formula.currentVersion || 1}
+            {currentVersionName}
           </Typography>
         </Box>
 
@@ -322,9 +436,20 @@ export default function FormulaDetailsPage() {
 
       <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
-          Current Formula — Version{' '}
-          {current?.version || formula.currentVersion || 1}
+          Current Formula — {currentVersionName}
         </Typography>
+
+        {current?.changeNotes && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <Typography fontWeight={700} variant="subtitle2">
+              Version Change Notes
+            </Typography>
+
+            <Typography sx={{ whiteSpace: 'pre-wrap' }}>
+              {current.changeNotes}
+            </Typography>
+          </Alert>
+        )}
 
         <Table>
           <TableHead>
@@ -343,8 +468,7 @@ export default function FormulaDetailsPage() {
                 <TableCell>{getSourceName(item)}</TableCell>
 
                 <TableCell>
-                  {item.sourceType ||
-                    (item.accordId ? 'Accord' : 'Material')}
+                  {getIngredientSourceType(item)}
                 </TableCell>
 
                 <TableCell align="right">
@@ -476,178 +600,182 @@ export default function FormulaDetailsPage() {
           )}
 
         {!similarLoading &&
-          similarMatches.map((match) => (
-            <Paper
-              key={match.formulaId}
-              variant="outlined"
-              sx={{ p: 2, mb: 2 }}
-            >
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                justifyContent="space-between"
-                alignItems={{ sm: 'center' }}
-                spacing={1}
-              >
-                <Box>
-                  <Typography fontWeight={700}>
-                    {match.name}
-                  </Typography>
+          similarMatches.map((match) => {
+            const sharedMaterials =
+              match.sharedMaterials ||
+              match.matchedIngredients?.filter(
+                (item) => item.sourceType !== 'Accord'
+              ) ||
+              []
 
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
+            const sharedAccords =
+              match.sharedAccords ||
+              match.matchedIngredients?.filter(
+                (item) => item.sourceType === 'Accord'
+              ) ||
+              []
+
+            const onlyMaterialsInCurrent =
+              match.onlyMaterialsInCurrent ||
+              (match.onlyInCurrent || []).filter(
+                (item) => item.sourceType !== 'Accord'
+              )
+
+            const onlyAccordsInCurrent =
+              match.onlyAccordsInCurrent ||
+              (match.onlyInCurrent || []).filter(
+                (item) => item.sourceType === 'Accord'
+              )
+
+            const onlyMaterialsInCandidate =
+              match.onlyMaterialsInCandidate ||
+              (match.onlyInCandidate || []).filter(
+                (item) => item.sourceType !== 'Accord'
+              )
+
+            const onlyAccordsInCandidate =
+              match.onlyAccordsInCandidate ||
+              (match.onlyInCandidate || []).filter(
+                (item) => item.sourceType === 'Accord'
+              )
+
+            return (
+              <Paper
+                key={match.formulaId}
+                variant="outlined"
+                sx={{ p: 2, mb: 2 }}
+              >
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  justifyContent="space-between"
+                  alignItems={{ sm: 'center' }}
+                  spacing={1}
+                >
+                  <Box>
+                    <Typography fontWeight={700}>
+                      {match.name}
+                    </Typography>
+
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                    >
+                      {match.code || 'No code'}
+                      {match.product ? ` • ${match.product}` : ''}
+                      {' • '}
+                      Version {match.currentVersion}
+                    </Typography>
+                  </Box>
+
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    alignItems="center"
                   >
-                    {match.code || 'No code'}
-                    {match.product ? ` • ${match.product}` : ''}
-                    {' • '}
-                    Version {match.currentVersion}
-                  </Typography>
-                </Box>
+                    <Chip
+                      label={`${formatNumber(match.similarity)}% similar`}
+                      color={getSimilarityColor(match.similarity)}
+                    />
+
+                    <Button
+                      size="small"
+                      onClick={() =>
+                        navigate(`/formulas/${match.formulaId}`)
+                      }
+                    >
+                      View Formula
+                    </Button>
+                  </Stack>
+                </Stack>
 
                 <Stack
                   direction="row"
                   spacing={1}
-                  alignItems="center"
+                  flexWrap="wrap"
+                  sx={{ mt: 2, gap: 1 }}
                 >
                   <Chip
-                    label={`${formatNumber(match.similarity)}% similar`}
-                    color={getSimilarityColor(match.similarity)}
+                    size="small"
+                    variant="outlined"
+                    label={`Ingredient overlap: ${formatNumber(match.ingredientOverlap)}%`}
                   />
 
-                  <Button
+                  <Chip
                     size="small"
-                    onClick={() =>
-                      navigate(`/formulas/${match.formulaId}`)
-                    }
-                  >
-                    View Formula
-                  </Button>
+                    variant="outlined"
+                    label={`Proportion similarity: ${formatNumber(match.percentageSimilarity)}%`}
+                  />
+
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={`${match.sharedIngredientCount} shared ingredients`}
+                  />
                 </Stack>
-              </Stack>
 
-              <Stack
-                direction="row"
-                spacing={1}
-                flexWrap="wrap"
-                sx={{ mt: 2, gap: 1 }}
-              >
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  label={`Ingredient overlap: ${formatNumber(match.ingredientOverlap)}%`}
-                />
+                {/* SHARED MATERIALS */}
 
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  label={`Proportion similarity: ${formatNumber(match.percentageSimilarity)}%`}
-                />
+                {renderSharedIngredients(
+                  sharedMaterials,
+                  'Shared Materials'
+                )}
 
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  label={`${match.sharedIngredientCount} shared ingredients`}
-                />
-              </Stack>
+                {/* SHARED ACCORDS */}
 
-              <Typography
-                variant="subtitle2"
-                sx={{ mt: 2, mb: 1 }}
-              >
-                Shared ingredients
-              </Typography>
+                {renderSharedIngredients(
+                  sharedAccords,
+                  'Shared Accords'
+                )}
 
-              {match.matchedIngredients?.length > 0 ? (
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Ingredient</TableCell>
-                      <TableCell align="right">
-                        Current %
-                      </TableCell>
-                      <TableCell align="right">
-                        Matching %
-                      </TableCell>
-                      <TableCell align="right">
-                        Difference
-                      </TableCell>
-                    </TableRow>
-                  </TableHead>
+                {/* UNIQUE INGREDIENTS */}
 
-                  <TableBody>
-                    {match.matchedIngredients.map(
-                      (ingredient, index) => (
-                        <TableRow
-                          key={`${ingredient.name}-${index}`}
-                        >
-                          <TableCell>
-                            {ingredient.name}
-                          </TableCell>
-
-                          <TableCell align="right">
-                            {formatNumber(
-                              ingredient.currentPercent
-                            )}%
-                          </TableCell>
-
-                          <TableCell align="right">
-                            {formatNumber(
-                              ingredient.candidatePercent
-                            )}%
-                          </TableCell>
-
-                          <TableCell align="right">
-                            {formatNumber(
-                              ingredient.difference
-                            )}%
-                          </TableCell>
-                        </TableRow>
-                      )
-                    )}
-                  </TableBody>
-                </Table>
-              ) : (
                 <Typography
-                  variant="body2"
-                  color="text.secondary"
+                  variant="subtitle1"
+                  fontWeight={700}
+                  sx={{ mt: 3, mb: 1 }}
                 >
-                  No shared ingredients.
+                  Ingredients unique to each formula
                 </Typography>
-              )}
 
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                spacing={3}
-                sx={{ mt: 2 }}
-              >
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                  >
-                    Only in current formula
-                  </Typography>
+                <Stack
+                  direction={{ xs: 'column', lg: 'row' }}
+                  spacing={3}
+                >
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography fontWeight={600} sx={{ mb: 1 }}>
+                      Current Formula
+                    </Typography>
 
-                  <Typography variant="body2">
-                    {match.onlyInCurrent?.join(', ') || 'None'}
-                  </Typography>
-                </Box>
+                    {renderUniqueIngredients(
+                      onlyMaterialsInCurrent,
+                      'Only Materials'
+                    )}
 
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                  >
-                    Only in matching formula
-                  </Typography>
+                    {renderUniqueIngredients(
+                      onlyAccordsInCurrent,
+                      'Only Accords'
+                    )}
+                  </Box>
 
-                  <Typography variant="body2">
-                    {match.onlyInCandidate?.join(', ') || 'None'}
-                  </Typography>
-                </Box>
-              </Stack>
-            </Paper>
-          ))}
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography fontWeight={600} sx={{ mb: 1 }}>
+                      Matching Formula
+                    </Typography>
+
+                    {renderUniqueIngredients(
+                      onlyMaterialsInCandidate,
+                      'Only Materials'
+                    )}
+
+                    {renderUniqueIngredients(
+                      onlyAccordsInCandidate,
+                      'Only Accords'
+                    )}
+                  </Box>
+                </Stack>
+              </Paper>
+            )
+          })}
       </Paper>
 
       {/* VERSION HISTORY */}
@@ -664,6 +792,8 @@ export default function FormulaDetailsPage() {
               <TableCell><b>Ingredients</b></TableCell>
               <TableCell><b>Yield</b></TableCell>
               <TableCell><b>Created</b></TableCell>
+              <TableCell><b>Change Notes</b></TableCell>
+              <TableCell align="right"><b>Action</b></TableCell>
             </TableRow>
           </TableHead>
 
@@ -673,12 +803,21 @@ export default function FormulaDetailsPage() {
               .map((version) => (
                 <TableRow
                   key={version._id || version.version}
+                  hover
                 >
                   <TableCell>
-                    {version.version}
-                    {version.version === formula.currentVersion
-                      ? ' (Current)'
-                      : ''}
+                    <Typography fontWeight={600}>
+                      {getVersionName(version)}
+                    </Typography>
+
+                    {version.version === formula.currentVersion && (
+                      <Chip
+                        size="small"
+                        color="success"
+                        label="Current"
+                        sx={{ mt: 0.5 }}
+                      />
+                    )}
                   </TableCell>
 
                   <TableCell>
@@ -699,13 +838,31 @@ export default function FormulaDetailsPage() {
                         ).toLocaleString()
                       : '—'}
                   </TableCell>
+
+                  <TableCell>
+                    {version.changeNotes || '—'}
+                  </TableCell>
+
+                  <TableCell align="right">
+                    <Button
+                      size="small"
+                      startIcon={<Visibility />}
+                      onClick={() =>
+                        navigate(
+                          `/formulas/${id}/versions/${version._id || version.version}`
+                        )
+                      }
+                    >
+                      View Details
+                    </Button>
+                  </TableCell>
                 </TableRow>
               ))}
 
             {(!formula.versions ||
               formula.versions.length === 0) && (
               <TableRow>
-                <TableCell colSpan={4} align="center">
+                <TableCell colSpan={6} align="center">
                   No version history.
                 </TableCell>
               </TableRow>

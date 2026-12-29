@@ -284,10 +284,7 @@ const deductFormulaIngredients = async ({
   for (const ingredient of ingredients) {
     const quantity = Number(ingredient.quantity)
 
-    // ----------------------------------------------
     // MATERIAL DEDUCTION
-    // ----------------------------------------------
-
     if (ingredient.sourceType === 'Material') {
       const material = await Material.findById(
         ingredient.materialId
@@ -385,10 +382,7 @@ const deductFormulaIngredients = async ({
       continue
     }
 
-    // ----------------------------------------------
     // ACCORD DEDUCTION
-    // ----------------------------------------------
-
     const accord = await Accord.findById(
       ingredient.accordId
     ).session(session)
@@ -488,6 +482,9 @@ const formulaResponse = (formula) => {
     currentProcess: current?.process || '',
     currentYieldTarget: current?.yieldTarget ?? null,
     currentYieldUnit: current?.yieldUnit || 'g',
+    currentVersionName:
+      current?.versionName || `Version ${current?.version || 1}`,
+    currentVersionChangeNotes: current?.changeNotes || '',
   }
 }
 
@@ -607,8 +604,15 @@ const compareFormulaIngredients = (
 
     return {
       name: getIngredientDisplayName(currentItem),
-      sourceType: currentItem.sourceType ||
+      sourceType:
+        currentItem.sourceType ||
         (currentItem.accordId ? 'Accord' : 'Material'),
+
+      currentQuantity: Number(currentItem.quantity || 0),
+      candidateQuantity: Number(candidateItem.quantity || 0),
+      currentUnit: currentItem.unit || '',
+      candidateUnit: candidateItem.unit || '',
+
       currentPercent: round4(currentPercent),
       candidatePercent: round4(candidatePercent),
       difference: round4(
@@ -617,13 +621,51 @@ const compareFormulaIngredients = (
     }
   })
 
-  const onlyInCurrent = [...currentMap.entries()]
+  const onlyCurrentItems = [...currentMap.entries()]
     .filter(([key]) => !candidateMap.has(key))
-    .map(([, item]) => getIngredientDisplayName(item))
+    .map(([, item]) => ({
+      name: getIngredientDisplayName(item),
+      sourceType:
+        item.sourceType || (item.accordId ? 'Accord' : 'Material'),
+      quantity: Number(item.quantity || 0),
+      unit: item.unit || '',
+      percentage: round4(getIngredientPercent(item)),
+    }))
 
-  const onlyInCandidate = [...candidateMap.entries()]
+  const onlyCandidateItems = [...candidateMap.entries()]
     .filter(([key]) => !currentMap.has(key))
-    .map(([, item]) => getIngredientDisplayName(item))
+    .map(([, item]) => ({
+      name: getIngredientDisplayName(item),
+      sourceType:
+        item.sourceType || (item.accordId ? 'Accord' : 'Material'),
+      quantity: Number(item.quantity || 0),
+      unit: item.unit || '',
+      percentage: round4(getIngredientPercent(item)),
+    }))
+
+  const sharedMaterials = matchedIngredients.filter(
+    (item) => item.sourceType !== 'Accord'
+  )
+
+  const sharedAccords = matchedIngredients.filter(
+    (item) => item.sourceType === 'Accord'
+  )
+
+  const onlyMaterialsInCurrent = onlyCurrentItems.filter(
+    (item) => item.sourceType !== 'Accord'
+  )
+
+  const onlyAccordsInCurrent = onlyCurrentItems.filter(
+    (item) => item.sourceType === 'Accord'
+  )
+
+  const onlyMaterialsInCandidate = onlyCandidateItems.filter(
+    (item) => item.sourceType !== 'Accord'
+  )
+
+  const onlyAccordsInCandidate = onlyCandidateItems.filter(
+    (item) => item.sourceType === 'Accord'
+  )
 
   return {
     similarity: round4(similarityScore),
@@ -631,9 +673,18 @@ const compareFormulaIngredients = (
     percentageSimilarity: round4(percentageSimilarity * 100),
     sharedIngredientCount: sharedKeys.length,
     totalIngredientCount: unionCount,
+
     matchedIngredients,
-    onlyInCurrent,
-    onlyInCandidate,
+    sharedMaterials,
+    sharedAccords,
+
+    onlyInCurrent: onlyCurrentItems,
+    onlyInCandidate: onlyCandidateItems,
+
+    onlyMaterialsInCurrent,
+    onlyAccordsInCurrent,
+    onlyMaterialsInCandidate,
+    onlyAccordsInCandidate,
   }
 }
 
@@ -821,6 +872,10 @@ router.post('/', async (req, res) => {
             versions: [
               {
                 version: 1,
+                versionName:
+                  String(req.body.versionName || '').trim() ||
+                  'Version 1',
+                changeNotes: req.body.changeNotes || '',
                 ingredients,
                 process: req.body.process || '',
                 yieldTarget,
@@ -903,7 +958,9 @@ router.put('/:id', async (req, res) => {
       req.body.ingredients !== undefined ||
       req.body.process !== undefined ||
       req.body.yieldTarget !== undefined ||
-      req.body.yieldUnit !== undefined
+      req.body.yieldUnit !== undefined ||
+      req.body.versionName !== undefined ||
+      req.body.changeNotes !== undefined
 
     if (hasVersionChanges) {
       const current = getCurrentVersion(formula)
@@ -942,6 +999,10 @@ router.put('/:id', async (req, res) => {
 
       formula.versions.push({
         version: nextVersion,
+        versionName:
+          String(req.body.versionName || '').trim() ||
+          `Version ${nextVersion}`,
+        changeNotes: req.body.changeNotes || '',
         ingredients,
         process:
           req.body.process === undefined

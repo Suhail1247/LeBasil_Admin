@@ -1,3 +1,4 @@
+
 import { Fragment, useEffect, useState } from 'react'
 
 import {
@@ -13,6 +14,7 @@ import {
   MenuItem,
   Paper,
   Stack,
+  Snackbar,
   Table,
   TableBody,
   TableCell,
@@ -33,6 +35,14 @@ import {
 import { useNavigate } from 'react-router-dom'
 import api from '../api'
 
+const getTodayDate = () => {
+  const today = new Date()
+  const year = today.getFullYear()
+  const month = String(today.getMonth() + 1).padStart(2, '0')
+  const day = String(today.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 const titleize = (s) =>
   s
     .replace(/[-_]/g, ' ')
@@ -43,6 +53,7 @@ const inventoryCategories = [
   'Packaging',
   'Finished Product',
 ]
+
 const packagingTypes = [
   'Bottle',
   'Sprayer / Pump',
@@ -96,6 +107,7 @@ const inventoryPackagingFields = [
   'neckSize',
   'description',
 ]
+
 const inventoryUnits = [
   'g',
   'kg',
@@ -246,6 +258,70 @@ export default function CrudTable({
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState({})
   const [error, setError] = useState('')
+  const [toast, setToast] = useState({ open: false, message: '' })
+
+  const showErrorToast = (message) => {
+    const rawMessage = String(message || 'Something went wrong')
+      .replace(/^Material validation failed:\s*/i, '')
+      .replace(/^Validation failed:\s*/i, '')
+
+    // Convert Mongoose validation messages into clear, user-friendly errors.
+    const friendlyFieldNames = {
+      name: 'Material name',
+      casNumber: 'CAS number',
+      category: 'Category',
+      supplier: 'Supplier',
+      unit: 'Unit',
+      currentStock: 'Current stock',
+      reorderLevel: 'Reorder level',
+      costPerGram: 'Cost per gram',
+      ifraLimit: 'IFRA limit',
+      odorImpact: 'Odor Impact',
+      odorSubstantivity: 'Odor substantivity',
+      recommendedDilution: 'Recommended dilution',
+      solubleIn: 'Soluble in',
+      molecularWeight: 'Molecular weight',
+      date: 'Date',
+    }
+
+    const friendlyErrors = rawMessage
+      .split(/,\s*(?=[A-Za-z][\w]*:)/)
+      .map((part) => {
+        const match = part.match(/^([A-Za-z][\w]*):\s*(.*)$/s)
+        if (!match) return part.trim()
+
+        const [, field, detail] = match
+        const label = friendlyFieldNames[field] || titleize(field)
+
+        if (/Path `[^`]+` is required/i.test(detail)) {
+          return `${label} is required.`
+        }
+
+        if (/is not a valid enum value/i.test(detail)) {
+          if (field === 'odorImpact') {
+            return 'Please select High, Medium, or Low for Odor Impact.'
+          }
+          return `Please select a valid ${label.toLowerCase()}.`
+        }
+
+        if (/Cast to Number failed/i.test(detail)) {
+          return `${label} must be a valid number.`
+        }
+
+        return `${label}: ${detail.replace(/Path `[^`]+` /g, '').trim()}`
+      })
+      .filter(Boolean)
+
+    setToast({
+      open: true,
+      message: friendlyErrors.length
+        ? friendlyErrors.join('\n')
+        : 'Something went wrong. Please check your entries and try again.',
+    })
+  }
+
+  // Optional SDS PDF selected during material creation.
+  const [sdsFile, setSdsFile] = useState(null)
 
   const [materialCategories, setMaterialCategories] =
     useState([])
@@ -372,29 +448,30 @@ export default function CrudTable({
    */
   const openAddDialog = () => {
     setEditing(null)
+    setSdsFile(null)
 
     if (isInventory) {
       setForm({
-  name: '',
-  code: '',
-  category: 'Raw Material',
-  quantity: '',
-  unit: 'g',
-  reorderLevel: '',
-  status: 'Out of Stock',
-  description: '',
+        name: '',
+        code: '',
+        category: 'Raw Material',
+        quantity: '',
+        unit: 'g',
+        reorderLevel: '',
+        status: 'Out of Stock',
+        description: '',
 
-  data: {
-    type: 'Bottle',
-    supplier: '',
-    costPerUnit: '',
-    capacity: '',
-    material: '',
-    dimensions: '',
-    color: '',
-    neckSize: '',
-  },
-})
+        data: {
+          type: 'Bottle',
+          supplier: '',
+          costPerUnit: '',
+          capacity: '',
+          material: '',
+          dimensions: '',
+          color: '',
+          neckSize: '',
+        },
+      })
     } else if (isMaterials) {
       setForm({
         name: '',
@@ -406,7 +483,7 @@ export default function CrudTable({
         reorderLevel: '',
         costPerGram: '',
         ifraLimit: '',
-        date: '',
+        date: getTodayDate(),
         fragranceNote: '',
         description: '',
         odorImpact: '',
@@ -428,6 +505,7 @@ export default function CrudTable({
    */
   const openEditDialog = (row) => {
     setEditing(row)
+    setSdsFile(null)
 
     if (isMaterials) {
       setForm({
@@ -458,47 +536,47 @@ export default function CrudTable({
   /*
    * Update a form field.
    */
- const handleChange = (key, value) => {
-  setForm((previous) => {
-    const updated = {
-      ...previous,
-      [key]: value,
-    }
+  const handleChange = (key, value) => {
+    setForm((previous) => {
+      const updated = {
+        ...previous,
+        [key]: value,
+      }
 
-    // Automatically choose a suitable default unit
-    // when Inventory category changes.
-    if (
-      isInventory &&
-      key === 'category'
-    ) {
-      updated.unit =
-        value === 'Packaging' ||
-        value === 'Finished Product'
-          ? 'pcs'
-          : 'g'
-    }
+      // Automatically choose a suitable default unit
+      // when Inventory category changes.
+      if (
+        isInventory &&
+        key === 'category'
+      ) {
+        updated.unit =
+          value === 'Packaging' ||
+          value === 'Finished Product'
+            ? 'pcs'
+            : 'g'
+      }
 
-    // Automatically calculate stock status.
-    if (
-      isInventory &&
-      (
-        key === 'quantity' ||
-        key === 'reorderLevel'
-      )
-    ) {
-      updated.status = getInventoryStatus(
-        key === 'quantity'
-          ? value
-          : updated.quantity,
-        key === 'reorderLevel'
-          ? value
-          : updated.reorderLevel
-      )
-    }
+      // Automatically calculate stock status.
+      if (
+        isInventory &&
+        (
+          key === 'quantity' ||
+          key === 'reorderLevel'
+        )
+      ) {
+        updated.status = getInventoryStatus(
+          key === 'quantity'
+            ? value
+            : updated.quantity,
+          key === 'reorderLevel'
+            ? value
+            : updated.reorderLevel
+        )
+      }
 
-    return updated
-  })
-}
+      return updated
+    })
+  }
 
   /*
    * Save material, inventory, or another record.
@@ -560,6 +638,25 @@ export default function CrudTable({
           `/${endpoint}/${editing._id}`,
           dataToSave
         )
+      } else if (isMaterials && sdsFile) {
+        /*
+         * Material creation with optional SDS PDF.
+         *
+         * FormData is required for file upload.
+         * Do not manually set Content-Type:
+         * Axios/browser will add the multipart boundary.
+         */
+        const payload = new FormData()
+
+        Object.entries(dataToSave).forEach(([key, value]) => {
+          if (value !== undefined && value !== null) {
+            payload.append(key, String(value))
+          }
+        })
+
+        payload.append('sds', sdsFile)
+
+        await api.post('/materials', payload)
       } else {
         await api.post(
           '/' + endpoint,
@@ -570,6 +667,7 @@ export default function CrudTable({
       setOpen(false)
       setEditing(null)
       setForm({})
+      setSdsFile(null)
 
       await load()
 
@@ -577,7 +675,7 @@ export default function CrudTable({
         await loadMaterialCategories()
       }
     } catch (e) {
-      setError(
+      showErrorToast(
         e.response?.data?.message ||
           'Save failed'
       )
@@ -615,7 +713,7 @@ export default function CrudTable({
 
       await load()
     } catch (e) {
-      setStockError(
+      showErrorToast(
         e.response?.data?.message ||
           'Could not add stock'
       )
@@ -636,7 +734,7 @@ export default function CrudTable({
       await api.delete(`/${endpoint}/${id}`)
       await load()
     } catch (e) {
-      setError(
+      showErrorToast(
         e.response?.data?.message ||
           'Delete failed'
       )
@@ -682,7 +780,7 @@ export default function CrudTable({
       setNewCategoryName('')
       setNewCategoryColor('#90CAF9')
     } catch (e) {
-      setCategoryError(
+      showErrorToast(
         e.response?.data?.message ||
           'Could not create category'
       )
@@ -709,10 +807,10 @@ export default function CrudTable({
         .slice(0, 5)
 
   const formFields = isMaterials
-  ? materialDetailFields
-  : isInventory && form.category === 'Packaging'
-    ? inventoryPackagingFields
-    : showFields
+    ? materialDetailFields
+    : isInventory && form.category === 'Packaging'
+      ? inventoryPackagingFields
+      : showFields
 
   /*
    * Render an individual table cell.
@@ -1009,6 +1107,13 @@ export default function CrudTable({
           fullWidth
           InputLabelProps={{
             shrink: true,
+          }}
+          sx={{
+            '& input::-webkit-calendar-picker-indicator': {
+              filter: 'invert(1)',
+              opacity: 1,
+              cursor: 'pointer',
+            },
           }}
         />
       )
@@ -1356,6 +1461,99 @@ export default function CrudTable({
                     )
             )}
 
+            {/* Optional SDS upload — only for new materials */}
+
+            {isMaterials && !editing && (
+              <Box>
+                <Typography
+                  variant="subtitle2"
+                  sx={{ mb: 1 }}
+                >
+                  Safety Data Sheet (SDS) — Optional
+                </Typography>
+
+                <Button
+                  component="label"
+                  variant="outlined"
+                  fullWidth
+                >
+                  {sdsFile
+                    ? 'Change selected PDF'
+                    : 'Choose SDS PDF'}
+
+                  <input
+                    hidden
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(e) => {
+                      const file =
+                        e.target.files?.[0] || null
+
+                      if (
+                        file &&
+                        file.size > 10 * 1024 * 1024
+                      ) {
+                        setError(
+                          'SDS PDF must be 10 MB or smaller.'
+                        )
+                        setSdsFile(null)
+                      } else if (
+                        file &&
+                        !file.name.toLowerCase().endsWith('.pdf')
+                      ) {
+                        setError(
+                          'Only PDF files are allowed for SDS.'
+                        )
+                        setSdsFile(null)
+                      } else {
+                        setError('')
+                        setSdsFile(file)
+                      }
+
+                      e.target.value = ''
+                    }}
+                  />
+                </Button>
+
+                {sdsFile && (
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    justifyContent="space-between"
+                    spacing={1}
+                    sx={{ mt: 1 }}
+                  >
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ overflowWrap: 'anywhere' }}
+                    >
+                      {sdsFile.name} (
+                      {(sdsFile.size / (1024 * 1024)).toFixed(2)} MB)
+                    </Typography>
+
+                    <Button
+                      size="small"
+                      color="error"
+                      onClick={() => setSdsFile(null)}
+                    >
+                      Remove
+                    </Button>
+                  </Stack>
+                )}
+
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  display="block"
+                  sx={{ mt: 0.75 }}
+                >
+                  PDF only. Maximum file size: 10 MB.
+                  SDS is not added when creating a diluted material.
+                </Typography>
+              </Box>
+            )}
+
             {isInventory &&
               currentInventoryStatus === 'Low Stock' && (
                 <Alert severity="warning">
@@ -1375,7 +1573,12 @@ export default function CrudTable({
         </DialogContent>
 
         <DialogActions>
-          <Button onClick={() => setOpen(false)}>
+          <Button
+            onClick={() => {
+              setOpen(false)
+              setSdsFile(null)
+            }}
+          >
             Cancel
           </Button>
 
@@ -1566,6 +1769,45 @@ export default function CrudTable({
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={toast.open}
+        autoHideDuration={6000}
+        onClose={() =>
+          setToast((previous) => ({
+            ...previous,
+            open: false,
+          }))
+        }
+        anchorOrigin={{
+          vertical: 'top',
+          horizontal: 'center',
+        }}
+      >
+        <Alert
+          severity="error"
+          variant="filled"
+          onClose={() =>
+            setToast((previous) => ({
+              ...previous,
+              open: false,
+            }))
+          }
+          sx={{
+            width: '100%',
+            maxWidth: 760,
+            whiteSpace: 'pre-line',
+            textAlign: 'left',
+            alignItems: 'flex-start',
+            '& .MuiAlert-message': {
+              whiteSpace: 'pre-line',
+              overflowWrap: 'anywhere',
+            },
+          }}
+        >
+          {toast.message}
+        </Alert>
+      </Snackbar>
     </Box>
   )
 }
