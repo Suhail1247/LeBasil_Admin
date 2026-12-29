@@ -43,7 +43,59 @@ const inventoryCategories = [
   'Packaging',
   'Finished Product',
 ]
+const packagingTypes = [
+  'Bottle',
+  'Sprayer / Pump',
+  'Cap',
+  'Label',
+  'Perfume Box',
+  'Outer Carton',
+  'Other',
+]
 
+const packagingUnits = [
+  'pcs',
+  'box',
+  'carton',
+  'roll',
+  'set',
+  'bundle',
+  'sheet',
+  'pair',
+  'dozen',
+  'm',
+  'cm',
+]
+
+const wholeNumberPackagingUnits = [
+  'pcs',
+  'box',
+  'carton',
+  'roll',
+  'set',
+  'bundle',
+  'sheet',
+  'pair',
+  'dozen',
+]
+
+const inventoryPackagingFields = [
+  'name',
+  'code',
+  'category',
+  'type',
+  'supplier',
+  'quantity',
+  'unit',
+  'reorderLevel',
+  'costPerUnit',
+  'capacity',
+  'material',
+  'dimensions',
+  'color',
+  'neckSize',
+  'description',
+]
 const inventoryUnits = [
   'g',
   'kg',
@@ -323,15 +375,26 @@ export default function CrudTable({
 
     if (isInventory) {
       setForm({
-        name: '',
-        code: '',
-        category: 'Raw Material',
-        quantity: '',
-        unit: 'g',
-        reorderLevel: '',
-        status: 'Out of Stock',
-        description: '',
-      })
+  name: '',
+  code: '',
+  category: 'Raw Material',
+  quantity: '',
+  unit: 'g',
+  reorderLevel: '',
+  status: 'Out of Stock',
+  description: '',
+
+  data: {
+    type: 'Bottle',
+    supplier: '',
+    costPerUnit: '',
+    capacity: '',
+    material: '',
+    dimensions: '',
+    color: '',
+    neckSize: '',
+  },
+})
     } else if (isMaterials) {
       setForm({
         name: '',
@@ -395,33 +458,47 @@ export default function CrudTable({
   /*
    * Update a form field.
    */
-  const handleChange = (key, value) => {
-    setForm((previous) => {
-      const updated = {
-        ...previous,
-        [key]: value,
-      }
+ const handleChange = (key, value) => {
+  setForm((previous) => {
+    const updated = {
+      ...previous,
+      [key]: value,
+    }
 
-      if (
-        isInventory &&
-        (
-          key === 'quantity' ||
-          key === 'reorderLevel'
-        )
-      ) {
-        updated.status = getInventoryStatus(
-          key === 'quantity'
-            ? value
-            : updated.quantity,
-          key === 'reorderLevel'
-            ? value
-            : updated.reorderLevel
-        )
-      }
+    // Automatically choose a suitable default unit
+    // when Inventory category changes.
+    if (
+      isInventory &&
+      key === 'category'
+    ) {
+      updated.unit =
+        value === 'Packaging' ||
+        value === 'Finished Product'
+          ? 'pcs'
+          : 'g'
+    }
 
-      return updated
-    })
-  }
+    // Automatically calculate stock status.
+    if (
+      isInventory &&
+      (
+        key === 'quantity' ||
+        key === 'reorderLevel'
+      )
+    ) {
+      updated.status = getInventoryStatus(
+        key === 'quantity'
+          ? value
+          : updated.quantity,
+        key === 'reorderLevel'
+          ? value
+          : updated.reorderLevel
+      )
+    }
+
+    return updated
+  })
+}
 
   /*
    * Save material, inventory, or another record.
@@ -632,7 +709,9 @@ export default function CrudTable({
         .slice(0, 5)
 
   const formFields = isMaterials
-    ? materialDetailFields
+  ? materialDetailFields
+  : isInventory && form.category === 'Packaging'
+    ? inventoryPackagingFields
     : showFields
 
   /*
@@ -987,48 +1066,10 @@ export default function CrudTable({
    * This keeps the same actions across all rows.
    */
   const renderDataRow = (row) => {
-    const materialColor = isMaterials
-      ? getCategoryColor(row.category)
-      : null
-
-    const materialTextColor = isMaterials
-      ? getContrastTextColor(materialColor)
-      : null
-
     return (
       <TableRow
         key={row._id}
         hover
-        sx={
-          isMaterials
-            ? {
-                backgroundColor: materialColor,
-
-                '& .MuiTableCell-root': {
-                  color: materialTextColor,
-                  fontWeight: 500,
-                  borderBottom:
-                    '1px solid rgba(255,255,255,0.15)',
-                },
-
-                '& .MuiIconButton-root': {
-                  color: materialTextColor,
-                },
-
-                '& .MuiIconButton-root:hover': {
-                  backgroundColor:
-                    materialTextColor === '#ffffff'
-                      ? 'rgba(255,255,255,0.12)'
-                      : 'rgba(0,0,0,0.10)',
-                },
-
-                '&:hover .MuiTableCell-root': {
-                  color: materialTextColor,
-                  backgroundColor: materialColor,
-                },
-              }
-            : undefined
-        }
       >
         {showFields.map((key) => {
           const clickable =
@@ -1089,19 +1130,23 @@ export default function CrudTable({
             </IconButton>
           )}
 
-          <IconButton
-            title="Edit"
-            onClick={() => openEditDialog(row)}
-          >
-            <Edit />
-          </IconButton>
+          {!isMaterials && (
+            <>
+              <IconButton
+                title="Edit"
+                onClick={() => openEditDialog(row)}
+              >
+                <Edit />
+              </IconButton>
 
-          <IconButton
-            title="Delete"
-            onClick={() => remove(row._id)}
-          >
-            <Delete />
-          </IconButton>
+              <IconButton
+                title="Delete"
+                onClick={() => remove(row._id)}
+              >
+                <Delete />
+              </IconButton>
+            </>
+          )}
         </TableCell>
       </TableRow>
     )

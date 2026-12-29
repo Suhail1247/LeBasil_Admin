@@ -9,18 +9,29 @@ import Accounts from './pages/Accounts'
 import Settings from './pages/Settings'
 import InventoryDetail from './pages/InventoryDetail'
 import MaterialDetails from './pages/MaterialDetails'
+import FormulaDetailsPage from './pages/FormulaDetailsPage'
+import AccordDetailsPage from './pages/AccordDetailsPage'
 function Protected() {
     const { user } = useAuth()
     return user ? <Layout /> : <Navigate to="/login" replace />
 }
 
 const modules = [
-    ['materials', 'Materials'], ['inventory', 'Inventory'], ['formulas', 'Formulas'],
-    ['production', 'Production'], ['evaluation', 'Evaluation'], ['finance', 'Finance'],
-    ['documents', 'Documents'], ['suppliers', 'Suppliers'], ['products', 'Products'],
-    ['knowledge-base', 'Knowledge Base'], ['experiments', 'Experiments'], ['reports', 'Reports']
+    ['materials', 'Materials'],
+    ['accords', 'Accords'],
+    ['packaging', 'Packaging'],
+    ['inventory', 'Inventory'],
+    ['formulas', 'Formulas'],
+    ['production', 'Production'],
+    ['evaluation', 'Evaluation'],
+    ['finance', 'Finance'],
+    ['documents', 'Documents'],
+    ['suppliers', 'Suppliers'],
+    ['products', 'Products'],
+    ['knowledge-base', 'Knowledge Base'],
+    ['experiments', 'Experiments'],
+    ['reports', 'Reports'],
 ]
-
 export default function App() {
     return <Routes>
         <Route path="/login" element={<Login />} />
@@ -33,6 +44,14 @@ export default function App() {
             <Route
                 path="/materials/:id"
                 element={<MaterialDetails />}
+            />
+            <Route
+                path="/formulas/:id"
+                element={<FormulaDetailsPage />}
+            />
+            <Route
+                path="/accords/:id"
+                element={<AccordDetailsPage />}
             />
             <Route path="/dashboard" element={<Dashboard />} />
             {modules.map(([slug, title]) => <Route key={slug} path={'/' + slug} element={<ModulePage slug={slug} title={title} />} />)}

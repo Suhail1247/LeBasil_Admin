@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose'
 
 const schema = new mongoose.Schema(
@@ -15,7 +16,10 @@ const schema = new mongoose.Schema(
         'Opening Stock',
         'Stock In',
         'Production Deduction',
+        'Formula Trial Deduction',
         'Adjustment',
+        'Dilution Deduction',
+        'Dilution Output',
       ],
       required: true,
     },

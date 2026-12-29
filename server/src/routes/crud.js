@@ -4,6 +4,7 @@ import { crud } from '../controllers/crudController.js'
 
 import Material from '../models/Material.js'
 import MaterialCategory from '../models/MaterialCategory.js'
+import Accord from '../models/Accord.js'
 
 import Formula from '../models/Formula.js'
 import Batch from '../models/Batch.js'
@@ -304,11 +305,12 @@ export function buildCrudRoutes() {
           )
 
         if (!row) {
-          await syncLinkedMaterialStock(row)
           return res.status(404).json({
             message: 'Record not found',
           })
         }
+
+        await syncLinkedMaterialStock(row)
 
         res.json(row)
       } catch (e) {
@@ -320,38 +322,317 @@ export function buildCrudRoutes() {
   )
 
   inventory.delete('/:id', async (req, res) => {
-  try {
-    const item = await Entity.findById(
-      req.params.id
-    )
+    try {
+      const item = await Entity.findById(
+        req.params.id
+      )
 
-    if (!item) {
-      return res.status(404).json({
-        message: 'Inventory item not found',
+      if (!item) {
+        return res.status(404).json({
+          message: 'Inventory item not found',
+        })
+      }
+
+      await StockTransaction.deleteMany({
+        inventoryItem: item._id,
+      })
+
+      await Entity.findByIdAndDelete(
+        item._id
+      )
+
+      await unlinkMaterialFromInventory(item)
+
+      res.json({
+        message: 'Deleted',
+      })
+    } catch (e) {
+      res.status(500).json({
+        message: e.message,
       })
     }
-
-    await StockTransaction.deleteMany({
-      inventoryItem: item._id,
-    })
-
-    await Entity.findByIdAndDelete(
-      item._id
-    )
-
-    await unlinkMaterialFromInventory(item)
-
-    res.json({
-      message: 'Deleted',
-    })
-  } catch (e) {
-    res.status(500).json({
-      message: e.message,
-    })
-  }
-})
+  })
 
   root.use('/inventory', inventory)
+
+  /*
+   * =========================================================
+   * PACKAGING
+   * Packaging items are also Inventory records.
+   * =========================================================
+   */
+
+  const packaging = Router()
+
+  const packagingUnits = [
+    'pcs',
+    'box',
+    'carton',
+    'roll',
+    'set',
+    'bundle',
+    'sheet',
+    'pair',
+    'dozen',
+    'm',
+    'cm',
+  ]
+
+  const discretePackagingUnits = [
+    'pcs',
+    'box',
+    'carton',
+    'roll',
+    'set',
+    'bundle',
+    'sheet',
+    'pair',
+    'dozen',
+  ]
+
+  const formatPackaging = (row) => {
+    const item = row.toObject
+      ? row.toObject()
+      : row
+
+    const details = item.data || {}
+
+    return {
+      ...item,
+      type: details.type || 'Other',
+      supplier: details.supplier || '',
+      costPerUnit: Number(details.costPerUnit || 0),
+      capacity: details.capacity || '',
+      material: details.material || '',
+      dimensions: details.dimensions || '',
+      color: details.color || '',
+      neckSize: details.neckSize || '',
+    }
+  }
+
+  const buildPackagingData = (
+    body,
+    quantity,
+    existingData = {}
+  ) => {
+    const name = String(body.name || '').trim()
+    const unit = String(body.unit || 'pcs')
+
+    if (!name) {
+      throw new Error('Packaging item name is required')
+    }
+
+    if (!packagingUnits.includes(unit)) {
+      throw new Error('Invalid packaging unit')
+    }
+
+    const stock = Number(quantity ?? 0)
+    const reorderLevel = Number(body.reorderLevel || 0)
+    const costPerUnit = Number(body.costPerUnit || 0)
+
+    if (!Number.isFinite(stock) || stock < 0) {
+      throw new Error('Invalid stock quantity')
+    }
+
+    if (
+      discretePackagingUnits.includes(unit) &&
+      !Number.isInteger(stock)
+    ) {
+      throw new Error(`${unit} quantity must be a whole number`)
+    }
+
+    if (
+      !Number.isFinite(reorderLevel) ||
+      reorderLevel < 0
+    ) {
+      throw new Error('Invalid reorder level')
+    }
+
+    if (
+      !Number.isFinite(costPerUnit) ||
+      costPerUnit < 0
+    ) {
+      throw new Error('Invalid cost per unit')
+    }
+
+    return prepareInventory({
+      name,
+      code: String(body.code || '').trim(),
+      category: 'Packaging',
+      quantity: stock,
+      unit,
+      reorderLevel,
+      description: body.description || '',
+      notes: body.notes || '',
+
+      data: {
+        ...existingData,
+        type: body.type || 'Other',
+        supplier: body.supplier || '',
+        costPerUnit,
+        capacity: body.capacity || '',
+        material: body.material || '',
+        dimensions: body.dimensions || '',
+        color: body.color || '',
+        neckSize: body.neckSize || '',
+      },
+    })
+  }
+
+  // GET ALL PACKAGING
+  packaging.get('/', async (req, res) => {
+    try {
+      const rows = await Entity.find({
+        category: 'Packaging',
+      })
+        .sort({ createdAt: -1 })
+        .limit(500)
+
+      res.json(rows.map(formatPackaging))
+    } catch (e) {
+      res.status(500).json({
+        message: e.message,
+      })
+    }
+  })
+
+  // GET ONE PACKAGING ITEM
+  packaging.get('/:id', async (req, res) => {
+    try {
+      const row = await Entity.findOne({
+        _id: req.params.id,
+        category: 'Packaging',
+      })
+
+      if (!row) {
+        return res.status(404).json({
+          message: 'Packaging item not found',
+        })
+      }
+
+      res.json(formatPackaging(row))
+    } catch (e) {
+      res.status(500).json({
+        message: e.message,
+      })
+    }
+  })
+
+  // CREATE PACKAGING
+  packaging.post('/', async (req, res) => {
+    try {
+      const quantity = Number(req.body.quantity ?? 0)
+
+      const data = buildPackagingData(
+        req.body,
+        quantity
+      )
+
+      const row = await Entity.create({
+        ...data,
+        createdBy: req.user._id,
+      })
+
+      if (quantity > 0) {
+        await StockTransaction.create({
+          inventoryItem: row._id,
+          type: 'Opening Stock',
+          quantity,
+          balanceAfter: quantity,
+          note: 'Opening packaging stock',
+          createdBy: req.user._id,
+        })
+      }
+
+      res.status(201).json(formatPackaging(row))
+    } catch (e) {
+      res.status(400).json({
+        message: e.message,
+      })
+    }
+  })
+
+  // UPDATE PACKAGING
+  packaging.put('/:id', async (req, res) => {
+    try {
+      const row = await Entity.findOne({
+        _id: req.params.id,
+        category: 'Packaging',
+      })
+
+      if (!row) {
+        return res.status(404).json({
+          message: 'Packaging item not found',
+        })
+      }
+
+      const newUnit = String(req.body.unit || row.unit)
+
+      // Don't silently change the unit of existing stock.
+      if (
+        newUnit !== row.unit &&
+        Number(row.quantity || 0) > 0
+      ) {
+        return res.status(400).json({
+          message:
+            'Cannot change the unit while stock exists. Use up the stock first.',
+        })
+      }
+
+      const quantity = Number(row.quantity || 0)
+
+      const data = buildPackagingData(
+        {
+          ...formatPackaging(row),
+          ...req.body,
+          unit: newUnit,
+        },
+        quantity,
+        row.data || {}
+      )
+
+      row.set(data)
+      await row.save()
+
+      res.json(formatPackaging(row))
+    } catch (e) {
+      res.status(400).json({
+        message: e.message,
+      })
+    }
+  })
+
+  // DELETE PACKAGING
+  packaging.delete('/:id', async (req, res) => {
+    try {
+      const row = await Entity.findOne({
+        _id: req.params.id,
+        category: 'Packaging',
+      })
+
+      if (!row) {
+        return res.status(404).json({
+          message: 'Packaging item not found',
+        })
+      }
+
+      await StockTransaction.deleteMany({
+        inventoryItem: row._id,
+      })
+
+      await Entity.findByIdAndDelete(row._id)
+
+      res.json({
+        message: 'Packaging item deleted',
+      })
+    } catch (e) {
+      res.status(500).json({
+        message: e.message,
+      })
+    }
+  })
+
+  root.use('/packaging', packaging)
 
   /*
    * =========================================================
@@ -438,219 +719,243 @@ export function buildCrudRoutes() {
     materialCategories
   )
 
-const materials = Router()
+  const materials = Router()
 
-/*
- * GET ALL MATERIALS
- */
-materials.get('/', async (req, res) => {
-  try {
-    const rows = await Material.find()
-      .populate('category')
-      .sort({ createdAt: -1 })
-      .limit(500)
+  /*
+   * GET ALL MATERIALS
+   */
+  materials.get('/', async (req, res) => {
+    try {
+      const rows = await Material.find()
+        .populate('category')
+        .sort({ createdAt: -1 })
+        .limit(500)
 
-    res.json(rows)
-  } catch (e) {
-    res.status(500).json({
-      message: e.message,
-    })
-  }
-})
-
-/*
- * GET ONE MATERIAL
- */
-materials.get('/:id', async (req, res) => {
-  try {
-    const row = await Material.findById(
-      req.params.id
-    )
-      .populate('category')
-      .populate('inventoryItem')
-
-    if (!row) {
-      return res.status(404).json({
-        message: 'Material not found',
+      res.json(rows)
+    } catch (e) {
+      res.status(500).json({
+        message: e.message,
       })
     }
+  })
 
-    res.json(row)
-  } catch (e) {
-    res.status(500).json({
-      message: e.message,
-    })
-  }
-})
+  /*
+   * GET ONE MATERIAL
+   */
+  materials.get('/:id', async (req, res) => {
+    try {
+      const row = await Material.findById(
+        req.params.id
+      )
+        .populate('category')
+        .populate('inventoryItem')
 
-/*
- * CREATE MATERIAL + INVENTORY ITEM
- */
-materials.post('/', async (req, res) => {
-  let materialId
+      if (!row) {
+        return res.status(404).json({
+          message: 'Material not found',
+        })
+      }
 
-  try {
-    const data = {
-      ...req.body,
-      inventoryItem: undefined,
-      createdBy: req.user._id,
+      res.json(row)
+    } catch (e) {
+      res.status(500).json({
+        message: e.message,
+      })
     }
+  })
 
-    const row = await Material.create(data)
+  /*
+   * CREATE MATERIAL + INVENTORY ITEM
+   */
+  materials.post('/', async (req, res) => {
+    let materialId
 
-    materialId = row._id
+    try {
+      const data = {
+        ...req.body,
+        inventoryItem: undefined,
+        createdBy: req.user._id,
+      }
 
-    await syncMaterialToInventory(
-      row,
-      req.user._id
-    )
+      const row = await Material.create(data)
 
-    const populated = await Material.findById(
-      row._id
-    ).populate('category')
+      materialId = row._id
 
-    res.status(201).json(populated)
-  } catch (e) {
-    /*
-     * Clean up partially created records if
-     * material-to-inventory synchronization fails.
-     */
-    if (materialId) {
-      try {
-        const linkedItems = await Entity.find({
-          'data.materialId': String(materialId),
-        }).select('_id')
+      await syncMaterialToInventory(
+        row,
+        req.user._id
+      )
 
-        const ids = linkedItems.map(
-          (item) => item._id
-        )
+      const populated = await Material.findById(
+        row._id
+      ).populate('category')
 
-        if (ids.length) {
-          await StockTransaction.deleteMany({
-            inventoryItem: {
-              $in: ids,
-            },
-          })
+      res.status(201).json(populated)
+    } catch (e) {
+      /*
+       * Clean up partially created records if
+       * material-to-inventory synchronization fails.
+       */
+      if (materialId) {
+        try {
+          const linkedItems = await Entity.find({
+            'data.materialId': String(materialId),
+          }).select('_id')
 
-          await Entity.deleteMany({
-            _id: {
-              $in: ids,
-            },
+          const ids = linkedItems.map(
+            (item) => item._id
+          )
+
+          if (ids.length) {
+            await StockTransaction.deleteMany({
+              inventoryItem: {
+                $in: ids,
+              },
+            })
+
+            await Entity.deleteMany({
+              _id: {
+                $in: ids,
+              },
+            })
+          }
+
+          await Material.findByIdAndDelete(
+            materialId
+          )
+        } catch (cleanupError) {
+          console.error(
+            'Material creation cleanup failed:',
+            cleanupError
+          )
+        }
+      }
+
+      res.status(400).json({
+        message: e.message,
+      })
+    }
+  })
+
+  /*
+   * UPDATE MATERIAL + ITS EXISTING INVENTORY ITEM
+   */
+  materials.put('/:id', async (req, res) => {
+    try {
+      const row = await Material.findById(
+        req.params.id
+      )
+
+      if (!row) {
+        return res.status(404).json({
+          message: 'Material not found',
+        })
+      }
+
+      const updates = {
+        ...req.body,
+      }
+
+      // A material's unit is part of every Accord recipe snapshot.
+      // Do not reinterpret existing recipe quantities by changing it.
+      if (updates.unit && updates.unit !== row.unit) {
+        const accordUsingMaterial = await Accord.findOne({
+          'ingredients.material': row._id,
+        }).select('name')
+
+        if (accordUsingMaterial) {
+          return res.status(409).json({
+            message: `Cannot change the unit because this material is used in Accord "${accordUsingMaterial.name}". Edit or delete that Accord first.`,
           })
         }
+      }
 
-        await Material.findByIdAndDelete(
-          materialId
-        )
-      } catch (cleanupError) {
-        console.error(
-          'Material creation cleanup failed:',
-          cleanupError
+      // The relationship and owner are backend-controlled.
+      delete updates.inventoryItem
+      delete updates.createdBy
+
+      row.set(updates)
+
+      await row.save()
+
+      await syncMaterialToInventory(
+        row,
+        req.user._id
+      )
+
+      const populated = await Material.findById(
+        row._id
+      ).populate('category')
+
+      res.json(populated)
+    } catch (e) {
+      res.status(400).json({
+        message: e.message,
+      })
+    }
+  })
+
+  /*
+   * DELETE MATERIAL AND ITS LINKED INVENTORY ITEM
+   */
+  materials.delete('/:id', async (req, res) => {
+    try {
+      const row = await Material.findById(
+        req.params.id
+      )
+
+      if (!row) {
+        return res.status(404).json({
+          message: 'Material not found',
+        })
+      }
+
+      const accordUsingMaterial = await Accord.findOne({
+        'ingredients.material': row._id,
+      }).select('name')
+
+      if (accordUsingMaterial) {
+        return res.status(409).json({
+          message: `Cannot delete this material because it is used in Accord "${accordUsingMaterial.name}". Edit or delete that Accord first.`,
+        })
+      }
+
+      let inventory = row.inventoryItem
+        ? await Entity.findById(row.inventoryItem)
+        : null
+
+      if (!inventory) {
+        inventory = await Entity.findOne({
+          'data.materialId': String(row._id),
+        })
+      }
+
+      if (inventory) {
+        await StockTransaction.deleteMany({
+          inventoryItem: inventory._id,
+        })
+
+        await Entity.findByIdAndDelete(
+          inventory._id
         )
       }
-    }
 
-    res.status(400).json({
-      message: e.message,
-    })
-  }
-})
-
-/*
- * UPDATE MATERIAL + ITS EXISTING INVENTORY ITEM
- */
-materials.put('/:id', async (req, res) => {
-  try {
-    const row = await Material.findById(
-      req.params.id
-    )
-
-    if (!row) {
-      return res.status(404).json({
-        message: 'Material not found',
-      })
-    }
-
-    const updates = {
-      ...req.body,
-    }
-
-    // The relationship and owner are backend-controlled.
-    delete updates.inventoryItem
-    delete updates.createdBy
-
-    row.set(updates)
-
-    await row.save()
-
-    await syncMaterialToInventory(
-      row,
-      req.user._id
-    )
-
-    const populated = await Material.findById(
-      row._id
-    ).populate('category')
-
-    res.json(populated)
-  } catch (e) {
-    res.status(400).json({
-      message: e.message,
-    })
-  }
-})
-
-/*
- * DELETE MATERIAL AND ITS LINKED INVENTORY ITEM
- */
-materials.delete('/:id', async (req, res) => {
-  try {
-    const row = await Material.findById(
-      req.params.id
-    )
-
-    if (!row) {
-      return res.status(404).json({
-        message: 'Material not found',
-      })
-    }
-
-    let inventory = row.inventoryItem
-      ? await Entity.findById(row.inventoryItem)
-      : null
-
-    if (!inventory) {
-      inventory = await Entity.findOne({
-        'data.materialId': String(row._id),
-      })
-    }
-
-    if (inventory) {
-      await StockTransaction.deleteMany({
-        inventoryItem: inventory._id,
-      })
-
-      await Entity.findByIdAndDelete(
-        inventory._id
+      await Material.findByIdAndDelete(
+        row._id
       )
+
+      res.json({
+        message:
+          'Material and linked inventory item deleted',
+      })
+    } catch (e) {
+      res.status(500).json({
+        message: e.message,
+      })
     }
+  })
 
-    await Material.findByIdAndDelete(
-      row._id
-    )
-
-    res.json({
-      message:
-        'Material and linked inventory item deleted',
-    })
-  } catch (e) {
-    res.status(500).json({
-      message: e.message,
-    })
-  }
-})
-
-root.use('/materials', materials)
+  root.use('/materials', materials)
 
 
   /*
@@ -738,6 +1043,9 @@ const buildMaterialInventoryData = (
       supplier: material.supplier || '',
       costPerGram: Number(material.costPerGram || 0),
       ifraLimit: Number(material.ifraLimit || 0),
+      euLimit: Number(material.euLimit || 0),
+      bisLimit: Number(material.bisLimit || 0),
+      boilingPoint: material.boilingPoint ?? null,
       date: material.date || null,
       fragranceNote: material.fragranceNote || '',
       odorImpact: material.odorImpact || '',
@@ -745,6 +1053,15 @@ const buildMaterialInventoryData = (
       recommendedDilution: material.recommendedDilution || '',
       solubleIn: material.solubleIn || '',
       molecularWeight: material.molecularWeight ?? null,
+
+      // Dilution metadata
+      isDiluted: Boolean(material.isDiluted),
+      dilutedFrom: material.dilutedFrom || null,
+      dilutionSolvent: material.dilutionSolvent || null,
+      dilutionConcentration: material.dilutionConcentration ?? null,
+      dilutionDate: material.dilutionDate || null,
+      odorDescription: material.odorDescription || '',
+      dilutionDetails: material.dilutionDetails || null,
     },
   })
 }

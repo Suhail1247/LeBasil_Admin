@@ -34,8 +34,24 @@ const schema = new mongoose.Schema({
 
   unit: {
     type: String,
-    enum: ['g', 'kg', 'ml', 'L', 'pcs'],
-    default: 'g'
+    enum: [
+      'g',
+      'kg',
+      'ml',
+      'L',
+      'pcs',
+      'box',
+      'carton',
+      'roll',
+      'set',
+      'bundle',
+      'sheet',
+      'pair',
+      'dozen',
+      'm',
+      'cm',
+    ],
+    default: 'g',
   },
 
   reorderLevel: {

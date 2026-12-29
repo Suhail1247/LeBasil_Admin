@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
@@ -21,10 +22,12 @@ import {
 import {
   Dashboard,
   Science,
+  Inventory,
   Inventory2,
   Biotech,
   Factory,
   Menu as MenuIcon,
+  BubbleChart,
 } from '@mui/icons-material'
 
 import { useAuth } from '../auth'
@@ -34,6 +37,8 @@ const width = 260
 const items = [
   ['Dashboard', '/dashboard', <Dashboard />],
   ['Materials', '/materials', <Science />],
+  ['Accords', '/accords', <BubbleChart />],
+  ['Packaging', '/packaging', <Inventory />],
   ['Inventory', '/inventory', <Inventory2 />],
   ['Formulas', '/formulas', <Biotech />],
   ['Production', '/production', <Factory />],
@@ -60,6 +65,7 @@ export default function Layout() {
       }}
     >
       {/* Sidebar Header */}
+
       <Box sx={{ p: 2.5 }}>
         <Typography
           variant="h6"
@@ -90,6 +96,7 @@ export default function Layout() {
       />
 
       {/* Sidebar Navigation */}
+
       <List sx={{ p: 1 }}>
         {items.map(([label, path, icon]) => (
           <ListItemButton
@@ -153,9 +160,8 @@ export default function Layout() {
         bgcolor: '#000000',
       }}
     >
-      {/* =========================
-          DESKTOP SIDEBAR
-      ========================= */}
+      {/* DESKTOP SIDEBAR */}
+
       <Drawer
         variant="permanent"
         sx={{
@@ -165,16 +171,13 @@ export default function Layout() {
           },
 
           width,
-
           flexShrink: 0,
 
           '& .MuiDrawer-paper': {
             width,
             boxSizing: 'border-box',
-
             border: 0,
             borderRight: '1px solid #ffffff',
-
             bgcolor: '#000000',
             color: '#ffffff',
           },
@@ -183,9 +186,8 @@ export default function Layout() {
         {drawer}
       </Drawer>
 
-      {/* =========================
-          MOBILE SIDEBAR
-      ========================= */}
+      {/* MOBILE SIDEBAR */}
+
       <Drawer
         variant="temporary"
         open={open}
@@ -206,9 +208,8 @@ export default function Layout() {
         {drawer}
       </Drawer>
 
-      {/* =========================
-          MAIN APPLICATION
-      ========================= */}
+      {/* MAIN APPLICATION */}
+
       <Box
         sx={{
           flex: 1,
@@ -217,9 +218,8 @@ export default function Layout() {
           bgcolor: '#000000',
         }}
       >
-        {/* =========================
-            TOP BAR
-        ========================= */}
+        {/* TOP BAR */}
+
         <AppBar
           position="fixed"
           elevation={0}
@@ -236,12 +236,10 @@ export default function Layout() {
 
             bgcolor: '#000000',
             color: '#ffffff',
-
             borderBottom: '1px solid #ffffff',
           }}
         >
           <Toolbar>
-            {/* Mobile Menu */}
             <IconButton
               onClick={() => setOpen(true)}
               sx={{
@@ -256,7 +254,6 @@ export default function Layout() {
               <MenuIcon />
             </IconButton>
 
-            {/* Page Title */}
             <Typography
               fontWeight={800}
               sx={{
@@ -268,6 +265,7 @@ export default function Layout() {
             </Typography>
 
             {/* Profile */}
+
             <IconButton
               onClick={(e) =>
                 setAnchor(e.currentTarget)
@@ -284,6 +282,7 @@ export default function Layout() {
             </IconButton>
 
             {/* Profile Menu */}
+
             <Menu
               anchorEl={anchor}
               open={Boolean(anchor)}
@@ -314,15 +313,13 @@ export default function Layout() {
           </Toolbar>
         </AppBar>
 
-        {/* =========================
-            PAGE BACKGROUND
-        ========================= */}
+        {/* PAGE BACKGROUND */}
+
         <Box
           component="main"
           sx={{
             minHeight: '100vh',
             bgcolor: '#000000',
-
             pt: '64px',
 
             px: {
@@ -331,7 +328,6 @@ export default function Layout() {
             },
 
             pb: 4,
-
             color: '#ffffff',
           }}
         >

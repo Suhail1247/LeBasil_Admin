@@ -1,4 +1,41 @@
+
 import mongoose from 'mongoose'
+
+const units = ['g', 'kg', 'ml', 'L', 'pcs']
+
+const dilutionDetailsSchema = new mongoose.Schema(
+  {
+    baseQuantity: {
+      type: Number,
+      min: 0,
+    },
+    baseUnit: {
+      type: String,
+      enum: units,
+    },
+    solventQuantity: {
+      type: Number,
+      min: 0,
+    },
+    solventUnit: {
+      type: String,
+      enum: units,
+    },
+    finalQuantity: {
+      type: Number,
+      min: 0,
+    },
+    finalUnit: {
+      type: String,
+      enum: units,
+    },
+    odorDescription: {
+      type: String,
+      trim: true,
+    },
+  },
+  { _id: false }
+)
 
 const schema = new mongoose.Schema(
   {
@@ -19,7 +56,6 @@ const schema = new mongoose.Schema(
       required: true,
     },
 
-    // Link to the corresponding inventory item
     inventoryItem: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Entity',
@@ -34,7 +70,7 @@ const schema = new mongoose.Schema(
 
     unit: {
       type: String,
-      enum: ['g', 'kg', 'ml', 'L', 'pcs'],
+      enum: units,
       default: 'g',
     },
 
@@ -60,6 +96,23 @@ const schema = new mongoose.Schema(
       type: Number,
       min: 0,
       default: 0,
+    },
+
+    euLimit: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    bisLimit: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    boilingPoint: {
+      type: Number,
+      min: 0,
     },
 
     date: {
@@ -99,6 +152,44 @@ const schema = new mongoose.Schema(
     molecularWeight: {
       type: Number,
       min: 0,
+    },
+
+    // Dilution information
+    isDiluted: {
+      type: Boolean,
+      default: false,
+    },
+
+    dilutedFrom: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Material',
+      default: null,
+    },
+
+    dilutionSolvent: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Material',
+      default: null,
+    },
+
+    dilutionConcentration: {
+      type: Number,
+      min: 0,
+      max: 100,
+    },
+
+    dilutionDate: {
+      type: Date,
+    },
+
+    odorDescription: {
+      type: String,
+      trim: true,
+    },
+
+    dilutionDetails: {
+      type: dilutionDetailsSchema,
+      default: undefined,
     },
 
     createdBy: {
