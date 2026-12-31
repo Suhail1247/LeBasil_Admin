@@ -30,6 +30,8 @@ import {
   Delete,
   Edit,
   Visibility,
+  Search,
+  Clear,
 } from '@mui/icons-material'
 
 import { useNavigate } from 'react-router-dom'
@@ -247,6 +249,8 @@ export default function CrudTable({
   const navigate = useNavigate()
 
   const [rows, setRows] = useState([])
+  const [searchQuery, setSearchQuery] = useState('')
+  const [inventorySort, setInventorySort] = useState('category')
   const [open, setOpen] = useState(false)
 
   const [stockOpen, setStockOpen] = useState(false)
@@ -410,11 +414,107 @@ export default function CrudTable({
   }, [isMaterials])
 
   /*
+   * Search Materials and Inventory locally.
+   * Search does not modify the original records.
+   */
+  const searchableRows = (isMaterials || isInventory)
+    ? rows.filter((row) => {
+        const query = searchQuery.trim().toLowerCase()
+
+        if (!query) return true
+
+        const searchableValues = [
+          row.name,
+          row.code,
+          row.casNumber,
+          row.category,
+          getCategoryName(row.category),
+          row.supplier,
+          row.unit,
+          row.status,
+          row.description,
+          row.type,
+        ]
+
+        return searchableValues.some((value) => {
+          if (value === undefined || value === null) {
+            return false
+          }
+
+          const text = typeof value === 'object'
+            ? JSON.stringify(value)
+            : String(value)
+
+          return text.toLowerCase().includes(query)
+        })
+      })
+    : rows
+
+  /*
+   * Inventory sorting is applied after search,
+   * so both controls work together.
+   */
+  const displayedRows = isInventory
+    ? [...searchableRows].sort((a, b) => {
+        const nameA = String(a.name || '').toLowerCase()
+        const nameB = String(b.name || '').toLowerCase()
+
+        const categoryA =
+          getCategoryName(a.category).toLowerCase()
+
+        const categoryB =
+          getCategoryName(b.category).toLowerCase()
+
+        const quantityA = Number(a.quantity || 0)
+        const quantityB = Number(b.quantity || 0)
+
+        const statusOrder = {
+          'Out of Stock': 0,
+          'Low Stock': 1,
+          Available: 2,
+        }
+
+        const statusA =
+          getInventoryStatus(a.quantity, a.reorderLevel)
+
+        const statusB =
+          getInventoryStatus(b.quantity, b.reorderLevel)
+
+        switch (inventorySort) {
+          case 'name-asc':
+            return nameA.localeCompare(nameB)
+
+          case 'name-desc':
+            return nameB.localeCompare(nameA)
+
+          case 'quantity-asc':
+            return quantityA - quantityB
+
+          case 'quantity-desc':
+            return quantityB - quantityA
+
+          case 'status':
+            return (
+              statusOrder[statusA] - statusOrder[statusB] ||
+              nameA.localeCompare(nameB)
+            )
+
+          case 'category':
+          default:
+            return (
+              categoryA.localeCompare(categoryB) ||
+              nameA.localeCompare(nameB)
+            )
+        }
+      })
+    : searchableRows
+
+  /*
    * Group materials by category for the table.
    * Each category gets its own heading.
    */
   const materialGroups = isMaterials
-    ? rows.reduce((groups, row) => {
+    ? displayedRows.reduce((groups, row) => {
         const categoryName =
           getCategoryName(row.category)
 
@@ -1278,7 +1378,7 @@ export default function CrudTable({
           </Typography>
 
           <Typography color="text.secondary">
-            {rows.length} records
+            {displayedRows.length} of {rows.length} records
           </Typography>
         </Box>
 
@@ -1293,6 +1393,86 @@ export default function CrudTable({
             : title.replace(/s$/, '')}
         </Button>
       </Stack>
+
+      {/* Search and sorting */}
+
+      {(isMaterials || isInventory) && (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1.5}
+          sx={{ mb: 2 }}
+          alignItems={{ sm: 'center' }}
+        >
+          <TextField
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              isMaterials
+                ? 'Search materials...'
+                : 'Search inventory...'
+            }
+            size="small"
+            fullWidth
+            sx={{ maxWidth: isInventory ? 520 : 620 }}
+            InputProps={{
+              startAdornment: (
+                <Search
+                  sx={{
+                    mr: 1,
+                    color: 'text.secondary',
+                  }}
+                />
+              ),
+              endAdornment: searchQuery ? (
+                <IconButton
+                  size="small"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <Clear fontSize="small" />
+                </IconButton>
+              ) : null,
+            }}
+          />
+
+          {isInventory && (
+            <TextField
+              select
+              size="small"
+              label="Sort by"
+              value={inventorySort}
+              onChange={(e) =>
+                setInventorySort(e.target.value)
+              }
+              sx={{ minWidth: 210 }}
+            >
+              <MenuItem value="category">
+                Category
+              </MenuItem>
+
+              <MenuItem value="name-asc">
+                Name: A–Z
+              </MenuItem>
+
+              <MenuItem value="name-desc">
+                Name: Z–A
+              </MenuItem>
+
+              <MenuItem value="quantity-asc">
+                Quantity: Low to High
+              </MenuItem>
+
+              <MenuItem value="quantity-desc">
+                Quantity: High to Low
+              </MenuItem>
+
+              <MenuItem value="status">
+                Stock Status
+              </MenuItem>
+            </TextField>
+          )}
+        </Stack>
+      )}
 
       {error && (
         <Alert sx={{ mb: 2 }} severity="error">
@@ -1320,10 +1500,10 @@ export default function CrudTable({
 
           <TableBody>
             {/*
-              MATERIALS:
-              Render a category heading first, then all
-              materials belonging to that category.
-            */}
+             * MATERIALS:
+             * Render a category heading first, then all
+             * materials belonging to that category.
+             */}
             {isMaterials &&
               materialGroups.map((group) => {
                 const headingTextColor =
@@ -1394,22 +1574,24 @@ export default function CrudTable({
               })}
 
             {/*
-              OTHER MODULES:
-              Keep the regular table layout.
-            */}
+             * OTHER MODULES:
+             * Keep the regular table layout.
+             */}
             {!isMaterials &&
-              rows.map((row) =>
+              displayedRows.map((row) =>
                 renderDataRow(row)
               )}
 
-            {!rows.length && (
+            {!displayedRows.length && (
               <TableRow>
                 <TableCell
                   colSpan={showFields.length + 1}
                   align="center"
                   sx={{ py: 6 }}
                 >
-                  No records yet. Add your first record.
+                  {rows.length
+                    ? 'No matching records found.'
+                    : 'No records yet. Add your first record.'}
                 </TableCell>
               </TableRow>
             )}
