@@ -39,7 +39,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('perfumery_user')
     setUser(null)
 
-    window.location.replace('/login')
+    window.location.replace('/admin/login')
   }
 
   return (
