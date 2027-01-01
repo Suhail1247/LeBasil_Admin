@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import {
   Alert,
@@ -6,8 +7,7 @@ import {
   Paper,
   Stack,
   TextField,
-  Typography,
-  Snackbar
+  Typography
 } from '@mui/material'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
@@ -23,63 +23,38 @@ export default function Register() {
   })
 
   const [loading, setLoading] = useState(false)
-  const [toast, setToast] = useState({
-    open: false,
-    message: '',
-    severity: 'error'
-  })
-
-  const showToast = (message, severity = 'error') => {
-    setToast({ open: true, message, severity })
-  }
+  const [error, setError] = useState('')
 
   const submit = async (e) => {
     e.preventDefault()
 
     if (loading) return
 
-    const name = form.name.trim()
-    const email = form.email.trim().toLowerCase()
-
-    if (!name || !email || !form.password) {
-      showToast('Please complete all required fields.')
-      return
-    }
-
-    if (form.password.length < 6) {
-      showToast('Password must contain at least 6 characters.')
-      return
-    }
+    setError('')
+    setLoading(true)
 
     try {
-      setLoading(true)
-
       await register({
-        name,
-        email,
+        name: form.name.trim(),
+        email: form.email.trim(),
         password: form.password
       })
 
       nav('/login', {
         replace: true,
         state: {
-          registrationSuccess: true
+          successMessage: 'Account created successfully! Please sign in.'
         }
       })
 
-    } catch (x) {
-      const status = x.response?.status
-      const message = x.response?.data?.message
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        (err.response
+          ? 'Registration failed. Please check your details.'
+          : 'Unable to connect to the server. Please try again.')
 
-      if (status === 409) {
-        showToast('This email is already registered. Please sign in.')
-      } else if (status === 400) {
-        showToast(message || 'Please check your registration details.')
-      } else if (!x.response) {
-        showToast('Unable to connect to the server. Please try again.')
-      } else {
-        showToast(message || 'Registration failed. Please try again.')
-      }
+      setError(message)
     } finally {
       setLoading(false)
     }
@@ -102,10 +77,17 @@ export default function Register() {
           Start your Perfumery OS workspace
         </Typography>
 
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
+
         <Stack component="form" onSubmit={submit} spacing={2}>
           <TextField
             label="Full name"
             required
+            disabled={loading}
             value={form.name}
             onChange={e =>
               setForm({ ...form, name: e.target.value })
@@ -116,6 +98,7 @@ export default function Register() {
             label="Email"
             type="email"
             required
+            disabled={loading}
             value={form.email}
             onChange={e =>
               setForm({ ...form, email: e.target.value })
@@ -126,6 +109,7 @@ export default function Register() {
             label="Password"
             type="password"
             required
+            disabled={loading}
             inputProps={{ minLength: 6 }}
             value={form.password}
             onChange={e =>
@@ -142,26 +126,15 @@ export default function Register() {
             {loading ? 'Creating account...' : 'Create Account'}
           </Button>
 
-          <Button component={Link} to="/login" disabled={loading}>
+          <Button
+            component={Link}
+            to="/login"
+            disabled={loading}
+          >
             Back to Sign In
           </Button>
         </Stack>
       </Paper>
-
-      <Snackbar
-        open={toast.open}
-        autoHideDuration={5000}
-        onClose={() => setToast({ ...toast, open: false })}
-        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-      >
-        <Alert
-          severity={toast.severity}
-          variant="filled"
-          onClose={() => setToast({ ...toast, open: false })}
-        >
-          {toast.message}
-        </Alert>
-      </Snackbar>
     </Box>
   )
 }

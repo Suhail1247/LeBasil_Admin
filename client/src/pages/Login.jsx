@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+
+import { useState } from 'react'
 import {
   Alert,
   Box,
@@ -17,27 +18,13 @@ export default function Login() {
   const nav = useNavigate()
   const location = useLocation()
 
-  const [form, setForm] = useState({
-    email: '',
-    password: ''
-  })
-
+  const [form, setForm] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
-
   const [toast, setToast] = useState({
-    open: Boolean(location.state?.registrationSuccess),
-    message: location.state?.registrationSuccess
-      ? 'Account created successfully. Please sign in.'
-      : '',
+    open: Boolean(location.state?.successMessage),
+    message: location.state?.successMessage || '',
     severity: 'success'
   })
-
-  // Prevent the registration success toast from appearing again on refresh.
-  useEffect(() => {
-    if (location.state?.registrationSuccess) {
-      nav('/login', { replace: true, state: null })
-    }
-  }, [])
 
   const showToast = (message, severity = 'error') => {
     setToast({ open: true, message, severity })
@@ -48,35 +35,25 @@ export default function Login() {
 
     if (loading) return
 
-    const email = form.email.trim().toLowerCase()
-
-    if (!email || !form.password) {
-      showToast('Please enter your email and password.')
-      return
-    }
+    setLoading(true)
 
     try {
-      setLoading(true)
+      await login(form.email.trim(), form.password)
 
-      await login(email, form.password)
+      showToast('Login successful. Opening your workspace...', 'success')
 
-      nav('/dashboard', { replace: true })
+      setTimeout(() => {
+        nav('/dashboard', { replace: true })
+      }, 700)
 
-    } catch (x) {
-      const status = x.response?.status
-      const message = x.response?.data?.message
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        (error.response
+          ? 'Unable to sign in. Please check your details.'
+          : 'Unable to connect to the server. Please try again.')
 
-      if (status === 401) {
-        showToast('Incorrect email or password.')
-      } else if (status === 403) {
-        showToast(message || 'Your account does not have permission to sign in.')
-      } else if (status === 400) {
-        showToast(message || 'Please check your login details.')
-      } else if (!x.response) {
-        showToast('Unable to connect to the server. Please try again.')
-      } else {
-        showToast(message || 'Login failed. Please try again.')
-      }
+      showToast(message, 'error')
     } finally {
       setLoading(false)
     }
@@ -104,6 +81,7 @@ export default function Login() {
             label="Email"
             type="email"
             required
+            disabled={loading}
             value={form.email}
             onChange={e =>
               setForm({ ...form, email: e.target.value })
@@ -114,6 +92,7 @@ export default function Login() {
             label="Password"
             type="password"
             required
+            disabled={loading}
             value={form.password}
             onChange={e =>
               setForm({ ...form, password: e.target.value })
@@ -129,7 +108,11 @@ export default function Login() {
             {loading ? 'Signing in...' : 'Sign In'}
           </Button>
 
-          <Button component={Link} to="/register" disabled={loading}>
+          <Button
+            component={Link}
+            to="/register"
+            disabled={loading}
+          >
             Create an account
           </Button>
         </Stack>
@@ -137,9 +120,9 @@ export default function Login() {
 
       <Snackbar
         open={toast.open}
-        autoHideDuration={5000}
-        onClose={() => setToast({ ...toast, open: false })}
+        autoHideDuration={4000}
         anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+        onClose={() => setToast({ ...toast, open: false })}
       >
         <Alert
           severity={toast.severity}
