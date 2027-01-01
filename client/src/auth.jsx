@@ -1,3 +1,4 @@
+
 import { createContext, useContext, useState } from 'react'
 import api from './api'
 
@@ -5,9 +6,7 @@ const C = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() =>
-    JSON.parse(
-      localStorage.getItem('perfumery_user') || 'null'
-    )
+    JSON.parse(localStorage.getItem('perfumery_user') || 'null')
   )
 
   const login = async (email, password) => {
@@ -16,36 +15,23 @@ export function AuthProvider({ children }) {
       password,
     })
 
-    localStorage.setItem(
-      'perfumery_token',
-      data.token
-    )
+    if (!data.token || !data.user) {
+      throw new Error('Invalid login response from server')
+    }
 
-    localStorage.setItem(
-      'perfumery_user',
-      JSON.stringify(data.user)
-    )
+    localStorage.setItem('perfumery_token', data.token)
+    localStorage.setItem('perfumery_user', JSON.stringify(data.user))
 
     setUser(data.user)
+
+    return data.user
   }
 
+  // Registration creates an account only.
+  // It does NOT store a JWT or authenticate the user.
   const register = async (payload) => {
-    const { data } = await api.post(
-      '/auth/register',
-      payload
-    )
-
-    localStorage.setItem(
-      'perfumery_token',
-      data.token
-    )
-
-    localStorage.setItem(
-      'perfumery_user',
-      JSON.stringify(data.user)
-    )
-
-    setUser(data.user)
+    const { data } = await api.post('/auth/register', payload)
+    return data
   }
 
   const logout = () => {
