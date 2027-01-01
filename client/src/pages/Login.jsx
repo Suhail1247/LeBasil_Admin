@@ -121,7 +121,7 @@ export default function Login() {
       <Snackbar
         open={toast.open}
         autoHideDuration={4000}
-        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
         onClose={() => setToast({ ...toast, open: false })}
       >
         <Alert
