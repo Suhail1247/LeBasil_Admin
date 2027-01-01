@@ -18,7 +18,7 @@ import { useAuth } from '../auth'
 export default function Register() {
     const { register } = useAuth()
     const nav = useNavigate()
-
+    const [showPassword, setShowPassword] = useState(false)
     const [form, setForm] = useState({
         name: '',
         email: '',
@@ -53,7 +53,7 @@ export default function Register() {
 
         const name = form.name.trim()
         const email = form.email.trim().toLowerCase()
-        const [showPassword, setShowPassword] = useState(false)
+
         if (!name || !email || !form.password) {
             showToast('Please complete all required fields.')
             return
@@ -158,7 +158,6 @@ export default function Register() {
                             })
                         }
                     />
-
                     <TextField
                         label="Password"
                         type={showPassword ? 'text' : 'password'}
@@ -183,7 +182,6 @@ export default function Register() {
                             ),
                         }}
                     />
-
                     <Button
                         type="submit"
                         variant="contained"
