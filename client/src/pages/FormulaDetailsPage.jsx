@@ -9,6 +9,10 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
+  InputLabel,
+  MenuItem,
+  Select,
   Paper,
   Snackbar,
   Stack,
@@ -57,6 +61,25 @@ const getSimilarityColor = (score) => {
 const getIngredientSourceType = (item) =>
   item.sourceType || (item.accordId ? 'Accord' : 'Material')
 
+const getIngredientKey = (item) => {
+  const sourceType = getIngredientSourceType(item)
+  const source = sourceType === 'Accord'
+    ? item.accordId
+    : item.materialId
+  const sourceId = source?._id || source || item.accordId?._id || item.materialId?._id
+
+  if (sourceId) return `${sourceType}:${String(sourceId)}`
+
+  return `${sourceType}:${getSourceName(item).trim().toLowerCase()}`
+}
+
+const getFormulaList = (data) => {
+  if (Array.isArray(data)) return data
+  if (Array.isArray(data?.formulas)) return data.formulas
+  if (Array.isArray(data?.data)) return data.data
+  return []
+}
+
 export default function FormulaDetailsPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -70,6 +93,13 @@ export default function FormulaDetailsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [toast, setToast] = useState(null)
+
+  const [formulaOptions, setFormulaOptions] = useState([])
+  const [compareFormula1, setCompareFormula1] = useState('')
+  const [compareFormula2, setCompareFormula2] = useState('')
+  const [manualComparison, setManualComparison] = useState(null)
+  const [compareLoading, setCompareLoading] = useState(false)
+  const [compareError, setCompareError] = useState('')
 
   const [similarMatches, setSimilarMatches] = useState([])
   const [similarLoading, setSimilarLoading] = useState(false)
@@ -108,16 +138,24 @@ export default function FormulaDetailsPage() {
         formulaResponse,
         materialResponse,
         accordResponse,
+        formulasResponse,
       ] = await Promise.all([
         api.get(`/formulas/${formulaId}`),
         api.get('/materials'),
         api.get('/accords'),
+        api.get('/formulas'),
       ])
 
       // Ignore responses belonging to an older Formula.
       if (requestId !== loadRequestId.current) return
 
       setFormula(formulaResponse.data)
+      const listedFormulas = getFormulaList(formulasResponse.data)
+      setFormulaOptions(listedFormulas)
+      setCompareFormula1(String(formulaResponse.data?._id || formulaId))
+      setCompareFormula2('')
+      setManualComparison(null)
+      setCompareError('')
 
       setMaterials(
         Array.isArray(materialResponse.data)
@@ -161,6 +199,76 @@ export default function FormulaDetailsPage() {
 
   const currentIngredients =
     current?.ingredients || formula?.currentIngredients || []
+
+  // ----------------------------------------------------
+  // MANUAL FORMULA COMPARISON
+  // ----------------------------------------------------
+
+  const compareSelectedFormulas = async () => {
+    if (!compareFormula1 || !compareFormula2) {
+      setCompareError('Select two formulas to compare.')
+      return
+    }
+
+    if (String(compareFormula1) === String(compareFormula2)) {
+      setCompareError('Please select two different formulas.')
+      return
+    }
+
+    try {
+      setCompareLoading(true)
+      setCompareError('')
+      setManualComparison(null)
+
+      // Fetch both detail records so the comparison uses each saved current version.
+      const [firstResponse, secondResponse] = await Promise.all([
+        api.get(`/formulas/${compareFormula1}`),
+        api.get(`/formulas/${compareFormula2}`),
+      ])
+
+      const firstFormula = firstResponse.data
+      const secondFormula = secondResponse.data
+      const firstVersion = getCurrentVersion(firstFormula)
+      const secondVersion = getCurrentVersion(secondFormula)
+      const firstIngredients = firstVersion?.ingredients || firstFormula?.currentIngredients || []
+      const secondIngredients = secondVersion?.ingredients || secondFormula?.currentIngredients || []
+
+      const combined = new Map()
+      firstIngredients.forEach((item) => {
+        combined.set(getIngredientKey(item), {
+          key: getIngredientKey(item),
+          name: getSourceName(item),
+          first: item,
+          second: null,
+        })
+      })
+      secondIngredients.forEach((item) => {
+        const key = getIngredientKey(item)
+        const existing = combined.get(key)
+        if (existing) existing.second = item
+        else combined.set(key, {
+          key,
+          name: getSourceName(item),
+          first: null,
+          second: item,
+        })
+      })
+
+      setManualComparison({
+        firstName: firstFormula.name || 'Formula 1',
+        secondName: secondFormula.name || 'Formula 2',
+        firstVersion: getVersionName(firstVersion),
+        secondVersion: getVersionName(secondVersion),
+        rows: [...combined.values()],
+      })
+    } catch (e) {
+      setCompareError(
+        e.response?.data?.message || 'Could not compare the selected formulas.'
+      )
+    } finally {
+      setCompareLoading(false)
+    }
+  }
 
   // ----------------------------------------------------
   // FIND SIMILAR FORMULAS
@@ -534,6 +642,120 @@ export default function FormulaDetailsPage() {
               {formula.notes}
             </Typography>
           </>
+        )}
+      </Paper>
+
+      {/* MANUAL FORMULA COMPARISON */}
+
+      <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
+        <Typography variant="h6" sx={{ mb: 1 }}>
+          Compare Formulas
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Compare the absolute percentage of every ingredient in two formulas.
+        </Typography>
+
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          alignItems={{ md: 'center' }}
+        >
+          <FormControl fullWidth size="small">
+            <InputLabel id="compare-formula-one-label">Formula 1</InputLabel>
+            <Select
+              labelId="compare-formula-one-label"
+              value={compareFormula1}
+              label="Formula 1"
+              onChange={(event) => {
+                setCompareFormula1(event.target.value)
+                setManualComparison(null)
+                setCompareError('')
+              }}
+            >
+              {formulaOptions.map((option) => (
+                <MenuItem key={option._id} value={String(option._id)}>
+                  {option.name} {option.code ? `(${option.code})` : ''}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          <FormControl fullWidth size="small">
+            <InputLabel id="compare-formula-two-label">Formula 2</InputLabel>
+            <Select
+              labelId="compare-formula-two-label"
+              value={compareFormula2}
+              label="Formula 2"
+              onChange={(event) => {
+                setCompareFormula2(event.target.value)
+                setManualComparison(null)
+                setCompareError('')
+              }}
+            >
+              <MenuItem value=""><em>Select a formula</em></MenuItem>
+              {formulaOptions.map((option) => (
+                <MenuItem key={option._id} value={String(option._id)}>
+                  {option.name} {option.code ? `(${option.code})` : ''}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          <Button
+            variant="contained"
+            onClick={compareSelectedFormulas}
+            disabled={compareLoading || !compareFormula1 || !compareFormula2 || compareFormula1 === compareFormula2}
+            sx={{ minWidth: 170, whiteSpace: 'nowrap' }}
+          >
+            {compareLoading ? 'Comparing...' : 'Compare Formulas'}
+          </Button>
+        </Stack>
+
+        {compareError && <Alert severity="error" sx={{ mt: 2 }}>{compareError}</Alert>}
+
+        {manualComparison && (
+          <Box sx={{ mt: 3 }}>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>
+              {manualComparison.firstName} — {manualComparison.firstVersion}
+              {'  vs  '}
+              {manualComparison.secondName} — {manualComparison.secondVersion}
+            </Typography>
+            <Box sx={{ overflowX: 'auto' }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell><b>Ingredient / Desc</b></TableCell>
+                    <TableCell align="right"><b>Formula 1 — Absolute %</b></TableCell>
+                    <TableCell align="right"><b>Formula 2 — Absolute %</b></TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {manualComparison.rows.map((row) => (
+                    <TableRow key={row.key}>
+                      <TableCell>{row.name}</TableCell>
+                      <TableCell align="right">
+                        {row.first
+                          ? `${formatNumber(row.first.absolutePercent ?? row.first.percentage)}%`
+                          : '—'}
+                      </TableCell>
+                      <TableCell align="right">
+                        {row.second
+                          ? `${formatNumber(row.second.absolutePercent ?? row.second.percentage)}%`
+                          : '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {manualComparison.rows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={3} align="center">
+                        Neither formula has saved ingredients.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </Box>
+          </Box>
         )}
       </Paper>
 
