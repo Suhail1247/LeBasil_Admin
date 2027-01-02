@@ -514,11 +514,11 @@ export default function ComingSoon() {
 
         <section className="cs-hero">
           <div className="cs-copy">
-            <h1>Born on the <span>Malabar Coast.</span></h1>
+            <h1>The Niche Brand<span>Of Malabar</span></h1>
             <p>Niche perfume from Kerala, made for those who want a scent of their own. Launching soon.</p>
-            <a className="cs-join" href={JOIN} target="_blank" rel="noreferrer">
+            {/* <a className="cs-join" href={JOIN} target="_blank" rel="noreferrer">
               Get early access on WhatsApp
-            </a>
+            </a> */}
           </div>
 
           <div className="cs-product">
