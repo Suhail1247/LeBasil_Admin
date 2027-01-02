@@ -514,7 +514,7 @@ export default function ComingSoon() {
 
         <section className="cs-hero">
           <div className="cs-copy">
-            <h1>The Niche Brand<span>Of Malabar</span></h1>
+            <h1>The Niche<span> Brand Of kerala</span></h1>
             <p>Niche perfume from Kerala, made for those who want a scent of their own. Launching soon.</p>
             {/* <a className="cs-join" href={JOIN} target="_blank" rel="noreferrer">
               Get early access on WhatsApp
@@ -529,7 +529,7 @@ export default function ComingSoon() {
 
         <footer className="cs-footer">
           <span>Coming soon</span>
-          <a href={INSTAGRAM} target="_blank" rel="noreferrer">Instagram</a>
+          {/* <a href={INSTAGRAM} target="_blank" rel="noreferrer">Instagram</a> */}
         </footer>
       </div>
     </main>
