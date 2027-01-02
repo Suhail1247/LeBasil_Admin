@@ -1,0 +1,746 @@
+/* 
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Montserrat:wght@300;400;500&display=swap');
+
+.coming-soon {
+  min-height: 100vh;
+  min-height: 100svh;
+  background: #080807;
+  color: #f4eadb;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: 'Montserrat', sans-serif;
+  padding: 45px 20px;
+}
+
+.ambient-glow {
+  position: absolute;
+  width: 650px;
+  height: 650px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(183, 143, 75, 0.15),
+    rgba(183, 143, 75, 0.04) 40%,
+    transparent 70%
+  );
+  animation: glow 7s ease-in-out infinite alternate;
+}
+
+.coming-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 760px;
+  animation: appear 1.5s ease both;
+}
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  color: #d2b477;
+  letter-spacing: 5px;
+  font-size: 12px;
+  animation: reveal 1.5s ease both;
+}
+
+.brand-line {
+  width: 35px;
+  height: 1px;
+  background: #a88b54;
+}
+
+.perfume-orbit {
+  position: relative;
+  height: 240px;
+  width: 240px;
+  margin: 12px auto 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: float 5s ease-in-out infinite;
+}
+
+.bottle {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 12px 30px rgba(201, 161, 91, .2));
+}
+
+.bottle-cap {
+  width: 37px;
+  height: 22px;
+  background: linear-gradient(90deg, #80613b, #e4c58b, #80613b);
+  border-radius: 5px 5px 2px 2px;
+}
+
+.bottle-neck {
+  width: 27px;
+  height: 13px;
+  background: #aa8951;
+}
+
+.bottle-body {
+  width: 112px;
+  height: 130px;
+  border: 1px solid #b99b66;
+  border-radius: 13px 13px 24px 24px;
+  background: linear-gradient(
+    125deg,
+    rgba(222, 195, 143, .24),
+    rgba(22, 20, 15, .9) 48%,
+    rgba(180, 135, 68, .2)
+  );
+  box-shadow: inset 0 0 25px rgba(207, 173, 111, .12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.bottle-body span {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 38px;
+  color: #d5b77d;
+}
+
+.bottle-body small {
+  font-size: 7px;
+  letter-spacing: 3px;
+  color: #d5b77d;
+}
+
+.bottle-shadow {
+  position: absolute;
+  bottom: 13px;
+  width: 130px;
+  height: 18px;
+  background: rgba(0, 0, 0, .7);
+  filter: blur(13px);
+}
+
+.orbit {
+  position: absolute;
+  border: 1px solid rgba(201, 166, 103, .2);
+  border-radius: 50%;
+  transform: rotate(-25deg);
+}
+
+.orbit-one {
+  width: 210px;
+  height: 85px;
+  animation: rotate 12s linear infinite;
+}
+
+.orbit-two {
+  width: 180px;
+  height: 180px;
+  border-style: dashed;
+  opacity: .5;
+  animation: rotate 24s linear infinite reverse;
+}
+
+.eyebrow {
+  color: #bca16e;
+  font-size: 10px;
+  letter-spacing: 4px;
+  margin: 20px 0;
+  animation: reveal 1.8s ease both;
+}
+
+.coming-content h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(48px, 8vw, 82px);
+  line-height: .98;
+  font-weight: 300;
+  margin: 0;
+  animation: rise 1.4s ease both;
+}
+
+.coming-content h1 span {
+  color: #c9a66a;
+  font-style: italic;
+}
+
+.description {
+  max-width: 450px;
+  margin: 25px auto;
+  color: #a8a197;
+  font-size: 12px;
+  line-height: 2;
+  font-weight: 300;
+  animation: rise 1.8s ease both;
+}
+
+.coming-label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin-top: 30px;
+  color: #d2b477;
+  letter-spacing: 5px;
+  font-size: 11px;
+  animation: reveal 2s ease both;
+}
+
+.coming-label span {
+  width: 35px;
+  height: 1px;
+  background: #b99b66;
+}
+
+footer {
+  margin-top: 65px;
+  color: #817765;
+  font-size: 9px;
+  letter-spacing: 3px;
+}
+
+footer small {
+  display: block;
+  margin-top: 13px;
+  color: #655e51;
+  letter-spacing: 2px;
+  font-size: 8px;
+}
+
+.particles span {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #d7b77b;
+  opacity: 0;
+  animation: sparkle ease-in-out infinite;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes reveal {
+  from { opacity: 0; letter-spacing: 12px; }
+  to { opacity: 1; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(25px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+
+@keyframes rotate {
+  to { transform: rotate(335deg); }
+}
+
+@keyframes glow {
+  from { transform: scale(.8); opacity: .5; }
+  to { transform: scale(1.2); opacity: 1; }
+}
+
+@keyframes sparkle {
+  0%, 100% { opacity: 0; transform: translateY(0); }
+  50% { opacity: .8; transform: translateY(-25px); }
+}
+
+@media (max-width: 600px) {
+  .perfume-orbit {
+    height: 205px;
+    transform: scale(.85);
+  }
+
+  .coming-content h1 {
+    font-size: 54px;
+  }
+
+  .description {
+    font-size: 11px;
+    padding: 0 12px;
+  }
+
+  footer {
+    margin-top: 45px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coming-soon *,
+  .coming-soon *::before,
+  .coming-soon *::after {
+    animation: none !important;
+  }
+}
+
+
+
+.coming-soon {
+  isolation: isolate;
+  cursor: default;
+}
+
+.coming-content {
+  transition: transform 0.5s ease;
+}
+
+
+.coming-soon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(201, 166, 106, 0.12),
+    transparent 32%
+  );
+  z-index: 1;
+  transition: background 0.15s ease;
+}
+
+
+.brand-mark {
+  transition: letter-spacing 0.5s ease, color 0.5s ease;
+  cursor: default;
+}
+
+.brand-mark:hover {
+  letter-spacing: 8px;
+  color: #f3d69d;
+}
+
+.brand-line {
+  transition: width 0.5s ease, box-shadow 0.5s ease;
+}
+
+.brand-mark:hover .brand-line {
+  width: 55px;
+  box-shadow: 0 0 12px #d2b477;
+}
+
+
+.bottle-body {
+  transition: box-shadow 0.6s ease, border-color 0.6s ease;
+  animation: bottleGlow 4s ease-in-out infinite alternate;
+}
+
+.perfume-orbit:hover .bottle-body {
+  border-color: #f0d29a;
+  box-shadow:
+    inset 0 0 35px rgba(207, 173, 111, 0.3),
+    0 0 35px rgba(201, 166, 106, 0.25);
+}
+
+.perfume-orbit {
+  cursor: pointer;
+  transition: filter 0.5s ease;
+}
+
+.perfume-orbit:hover {
+  filter: brightness(1.2);
+}
+
+
+.coming-content h1 span {
+  background: linear-gradient(
+    110deg,
+    #9d7b42,
+    #f5dfad,
+    #b18c50,
+    #f5dfad,
+    #9d7b42
+  );
+  background-size: 250% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: goldShimmer 6s linear infinite;
+}
+
+
+.description {
+  transition: color 0.4s ease, transform 0.4s ease;
+}
+
+.description:hover {
+  color: #e1d3b9;
+  transform: translateY(-3px);
+}
+
+
+.coming-label {
+  transition: letter-spacing 0.5s ease;
+  cursor: default;
+}
+
+.coming-label:hover {
+  letter-spacing: 8px;
+}
+
+.coming-label span {
+  transition: width 0.5s ease, box-shadow 0.5s ease;
+}
+
+.coming-label:hover span {
+  width: 55px;
+  box-shadow: 0 0 10px #d2b477;
+}
+
+
+.ambient-glow::after {
+  content: '';
+  position: absolute;
+  inset: -80px;
+  border: 1px solid rgba(201, 166, 106, 0.08);
+  border-radius: 50%;
+  animation: slowPulse 8s ease-in-out infinite;
+}
+
+
+footer p {
+  transition: color 0.4s ease;
+}
+
+footer p:hover {
+  color: #d2b477;
+}
+
+@keyframes bottleGlow {
+  from {
+    filter: brightness(0.85);
+  }
+  to {
+    filter: brightness(1.15);
+  }
+}
+
+@keyframes goldShimmer {
+  to {
+    background-position: 250% center;
+  }
+}
+
+@keyframes slowPulse {
+  0%, 100% {
+    transform: scale(0.85);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .coming-soon::before {
+    display: none;
+  }
+}
+
+
+.fragrance-waves {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  opacity: .65;
+}
+
+.fragrance-waves svg {
+  width: 150%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wave {
+  fill: none;
+  stroke: url(#goldWave);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 12 18;
+  filter: drop-shadow(0 0 7px rgba(210, 180, 119, .4));
+}
+
+.wave-one {
+  animation: waveFlow 18s linear infinite;
+}
+
+.wave-two {
+  stroke-width: 1;
+  opacity: .6;
+  animation: waveFlow 24s linear infinite reverse;
+}
+
+.wave-three {
+  stroke-width: 1.2;
+  opacity: .45;
+  animation: waveFlow 30s linear infinite;
+}
+
+@keyframes waveFlow {
+  from {
+    stroke-dashoffset: 0;
+    transform: translateX(-40px);
+  }
+  to {
+    stroke-dashoffset: -300px;
+    transform: translateX(40px);
+  }
+}
+
+
+.fragrance-waves::after {
+  content: '';
+  position: absolute;
+  width: 500px;
+  height: 300px;
+  background: radial-gradient(
+    ellipse,
+    rgba(193, 151, 78, .09),
+    transparent 70%
+  );
+  animation: waveGlow 6s ease-in-out infinite alternate;
+}
+
+@keyframes waveGlow {
+  from { transform: scale(.8); opacity: .4; }
+  to { transform: scale(1.3); opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  .fragrance-waves svg {
+    width: 220%;
+  }
+
+  .fragrance-waves {
+    opacity: .4;
+  }
+} */
+ /* @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@300;400;500&display=swap');
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #050504; }
+
+.coming-soon {
+  position: relative; isolation: isolate; overflow: hidden;
+  width: 100%; min-height: 100vh;
+  display: flex; justify-content: center; text-align: center;
+  color: #f5eee0; font-family: 'Montserrat', sans-serif;
+  background: radial-gradient(ellipse at 70% 48%, rgba(116, 78, 25, .14), transparent 45%), #050504;
+}
+
+.cs-background-glow, .cs-grid, .cs-particles { position: absolute; inset: 0; pointer-events: none; }
+.cs-background-glow {
+  z-index: -1;
+  background: radial-gradient(circle 420px at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(211, 170, 86, .12), transparent);
+}
+.cs-grid {
+  opacity: .12; background-size: 80px 80px;
+  background-image:
+    linear-gradient(rgba(215, 184, 119, .3) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(215, 184, 119, .3) 1px, transparent 1px);
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+}
+.cs-particles span {
+  position: absolute; border-radius: 50%; opacity: 0;
+  background: #d9b76d; box-shadow: 0 0 12px #e7c16f;
+  animation: csParticle 8s ease-in-out infinite;
+}
+
+.cs-content {
+  position: relative; z-index: 2;
+  width: min(1180px, 92%); min-height: 100vh;
+  display: flex; flex-direction: column; padding: 36px 0 24px;
+}
+
+.cs-brand { animation: csFade 1.2s both; }
+.cs-monogram, .cs-brand-name, .cs-copy h1 { font-family: 'Cormorant Garamond', serif; }
+.cs-monogram { font-size: 48px; line-height: 1; letter-spacing: 5px; color: #f4dfa5; }
+.cs-brand-name { margin-top: 12px; font-size: 18px; letter-spacing: 7px; color: #e8d5a7; }
+.cs-brand-subtitle { margin-top: 7px; font-size: 8px; letter-spacing: 5px; color: #a78d5a; }
+
+.cs-hero { flex: 1; display: grid; grid-template-columns: .9fr 1.1fr; align-items: center; gap: 30px; }
+.cs-copy { position: relative; z-index: 3; text-align: left; padding-left: 30px; animation: csFade 1.2s .2s both; }
+.cs-eyebrow { display: block; margin-bottom: 24px; color: #c5a566; font-size: 9px; letter-spacing: 4px; }
+.cs-copy h1 { margin: 0; font-size: clamp(54px, 7.2vw, 100px); font-weight: 400; letter-spacing: 3px; line-height: .86; }
+.cs-copy h1 span { color: #c8a45e; font-style: italic; }
+.cs-divider { display: flex; align-items: center; gap: 14px; width: 190px; margin: 32px 0 22px; color: #d5b36a; }
+.cs-divider span { flex: 1; height: 1px; background: #b38c47; }
+.cs-divider i { font-style: normal; }
+.cs-copy p { max-width: 350px; margin: 0; color: #a9a095; font-size: 12px; font-weight: 300; line-height: 2; }
+.cs-coming-label { display: flex; align-items: center; gap: 11px; margin-top: 35px; color: #e0c17e; font-size: 10px; letter-spacing: 4px; }
+.cs-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #d5b36a; box-shadow: 0 0 12px #d5b36a; animation: csPulse 1.8s infinite alternate; }
+
+.cs-product { position: relative; min-height: 530px; display: flex; align-items: center; justify-content: center; }
+.cs-product-ring {
+  position: absolute; width: 380px; height: 380px; border-radius: 50%;
+  border: 1px solid rgba(202, 165, 91, .13);
+}
+.cs-ring-two { width: 440px; height: 440px; border-style: dashed; animation: csRotate 55s linear infinite; }
+.cs-product-light {
+  position: absolute; width: 340px; height: 340px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(197, 147, 54, .22), transparent 70%);
+  animation: csBreath 5s ease-in-out infinite alternate;
+}
+
+.mp-bottle-wrap { position: relative; z-index: 2; width: min(390px, 78%); animation: csFloat 5s ease-in-out infinite alternate; }
+.mp-bottle { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 25px 25px rgba(0, 0, 0, .6)); }
+.mp-spray { position: absolute; left: -100%; top: -20%; width: 200%; height: 120%; pointer-events: none; }
+.mp-liquid-wave { animation: csLiquid 3s ease-in-out infinite alternate; }
+
+.cs-footer {
+  display: flex; justify-content: center; gap: 25px; padding-top: 20px;
+  border-top: 1px solid rgba(207, 174, 105, .15);
+  color: #84765c; font-size: 8px; letter-spacing: 3px;
+}
+
+@keyframes csParticle {
+  0% { opacity: 0; transform: translateY(20px); }
+  40% { opacity: .6; }
+  100% { opacity: 0; transform: translate(25px, -65px); }
+}
+@keyframes csFade { from { opacity: 0; transform: translateY(20px); } }
+@keyframes csPulse { from { opacity: .4; } }
+@keyframes csRotate { to { transform: rotate(360deg); } }
+@keyframes csBreath { from { transform: scale(.9); opacity: .65; } to { transform: scale(1.12); } }
+@keyframes csFloat { from { transform: translateY(5px); } to { transform: translateY(-7px); } }
+@keyframes csLiquid { to { transform: translateY(-5px); } }
+
+@media (max-width: 760px) {
+  .cs-content { padding: 28px 0 18px; }
+  .cs-hero { grid-template-columns: 1fr; gap: 0; padding: 20px 0; }
+  .cs-copy { text-align: center; padding: 0; }
+  .cs-divider { margin: 22px auto 16px; }
+  .cs-copy p { margin: auto; }
+  .cs-coming-label { justify-content: center; margin-top: 22px; }
+  .cs-product { min-height: 400px; }
+  .mp-bottle-wrap { width: min(290px, 74%); }
+  .cs-product-ring { width: 280px; height: 280px; }
+  .cs-ring-two { width: 330px; height: 330px; }
+  .cs-footer { gap: 8px; font-size: 6px; letter-spacing: 1.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coming-soon * { animation: none !important; }
+} */
+ @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@300;400;500&display=swap');
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #050504; }
+
+.coming-soon {
+  position: relative; isolation: isolate; overflow: hidden;
+  width: 100%; min-height: 100vh;
+  display: flex; justify-content: center; text-align: center;
+  color: #f5eee0; font-family: 'Montserrat', sans-serif;
+  background: radial-gradient(ellipse at 70% 48%, rgba(116, 78, 25, .14), transparent 45%), #050504;
+}
+
+.cs-background-glow { position: absolute; inset: 0; pointer-events: none; }
+.cs-background-glow {
+  z-index: -1;
+  background: radial-gradient(circle 420px at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(211, 170, 86, .12), transparent);
+}
+
+.cs-content {
+  position: relative; z-index: 2;
+  width: min(1180px, 92%); min-height: 100vh;
+  display: flex; flex-direction: column; padding: 36px 0 24px;
+}
+
+.cs-brand { animation: csFade 1.2s both; }
+.cs-monogram, .cs-brand-name, .cs-copy h1 { font-family: 'Cormorant Garamond', serif; }
+.cs-monogram { font-size: 48px; line-height: 1; letter-spacing: 5px; color: #f4dfa5; }
+.cs-brand-name { margin-top: 12px; font-size: 18px; letter-spacing: 7px; color: #e8d5a7; }
+.cs-brand-subtitle { margin-top: 7px; font-size: 8px; letter-spacing: 5px; color: #a78d5a; }
+
+.cs-hero { flex: 1; display: grid; grid-template-columns: .9fr 1.1fr; align-items: center; gap: 30px; }
+.cs-copy { position: relative; z-index: 3; text-align: left; padding-left: 30px; animation: csFade 1.2s .2s both; }
+.cs-eyebrow { display: block; margin-bottom: 24px; color: #c5a566; font-size: 9px; letter-spacing: 4px; }
+.cs-copy h1 { margin: 0; font-size: clamp(54px, 7.2vw, 100px); font-weight: 400; letter-spacing: 3px; line-height: .86; }
+.cs-copy h1 span { color: #c8a45e; font-style: italic; }
+.cs-divider { display: flex; align-items: center; gap: 14px; width: 190px; margin: 32px 0 22px; color: #d5b36a; }
+.cs-divider span { flex: 1; height: 1px; background: #b38c47; }
+.cs-divider i { font-style: normal; }
+.cs-copy p { max-width: 350px; margin: 0; color: #a9a095; font-size: 12px; font-weight: 300; line-height: 2; }
+.cs-coming-label { display: flex; align-items: center; gap: 11px; margin-top: 35px; color: #e0c17e; font-size: 10px; letter-spacing: 4px; }
+.cs-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #d5b36a; box-shadow: 0 0 12px #d5b36a; animation: csPulse 1.8s infinite alternate; }
+
+.cs-product { position: relative; min-height: 530px; display: flex; align-items: center; justify-content: center; }
+.cs-product-light {
+  position: absolute; width: 340px; height: 340px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(197, 147, 54, .22), transparent 70%);
+  animation: csBreath 5s ease-in-out infinite alternate;
+}
+
+.mp-bottle-wrap { position: relative; z-index: 2; width: min(390px, 78%); animation: csFloat 5s ease-in-out infinite alternate; }
+.mp-bottle { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 25px 25px rgba(0, 0, 0, .6)); }
+.mp-spray { position: absolute; left: -100%; top: -20%; width: 200%; height: 120%; pointer-events: none; }
+.mp-liquid-wave { animation: csLiquid 3s ease-in-out infinite alternate; }
+
+.cs-footer {
+  display: flex; justify-content: center; gap: 25px; padding-top: 20px;
+  border-top: 1px solid rgba(207, 174, 105, .15);
+  color: #84765c; font-size: 8px; letter-spacing: 3px;
+}
+
+@keyframes csFade { from { opacity: 0; transform: translateY(20px); } }
+@keyframes csBreath { from { transform: scale(.9); opacity: .65; } to { transform: scale(1.12); } }
+@keyframes csFloat { from { transform: translateY(5px); } to { transform: translateY(-7px); } }
+@keyframes csLiquid { to { transform: translateY(-5px); } }
+
+@media (max-width: 760px) {
+  .cs-content { padding: 28px 0 18px; }
+  .cs-hero { grid-template-columns: 1fr; gap: 0; padding: 20px 0; }
+  .cs-copy { text-align: center; padding: 0; }
+  .cs-divider { margin: 22px auto 16px; }
+  .cs-copy p { margin: auto; }
+  .cs-coming-label { justify-content: center; margin-top: 22px; }
+  .cs-product { min-height: 400px; }
+  .mp-bottle-wrap { width: min(290px, 74%); }
+  
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coming-soon * { animation: none !important; }
+}
+
+/* Refined layout */
+.cs-brand-name { margin: 0; font-size: 20px; }
+.cs-copy h1 { font-size: clamp(46px, 5.6vw, 80px); line-height: 1.02; letter-spacing: 0; }
+.cs-copy h1 span { display: block; }
+.cs-copy p { margin: 24px 0 32px; font-size: 14px; }
+.cs-join {
+  display: inline-block; padding: 16px 28px; border: 1px solid #c8a45e;
+  color: #f4dfa5; text-decoration: none; font-size: 13px; transition: .3s;
+}
+.cs-join:hover, .cs-join:focus-visible { background: #c8a45e; color: #0b0905; }
+.cs-footer { justify-content: space-between; font-size: 11px; letter-spacing: 1px; }
+.cs-footer a { color: #d5b36a; }
+
+@media (max-width: 760px) {
+  .cs-product { order: -1; min-height: 360px; }
+  .mp-bottle-wrap { width: 54%; margin-left: 26%; }
+  .cs-copy p { margin: 18px auto 26px; }
+  .cs-footer { font-size: 11px; }
+}
